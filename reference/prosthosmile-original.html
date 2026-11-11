@@ -1,0 +1,2030 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProsthoSmile Sim — Prototype</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+
+  :root{
+    --ink:#12312E;
+    --ink-soft:#3E5B57;
+    --porcelain:#FBF8F2;
+    --bg:#F1F5F4;
+    --teal:#0E4D48;
+    --teal-deep:#0A3733;
+    --mint:#3FCDB8;
+    --mint-soft:#D9F2ED;
+    --line:#D9E1DE;
+    --coral:#E1614A;
+    --gold:#C7A15A;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3{font-family:'Fraunces',serif;margin:0;}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px 80px;}
+
+  header.top{
+    background:linear-gradient(135deg,var(--teal-deep),var(--teal) 60%,#136359);
+    color:var(--porcelain);
+    padding:44px 20px 56px;
+    position:relative;
+    overflow:hidden;
+  }
+  header.top::after{
+    content:"";
+    position:absolute; right:-60px; top:-60px;
+    width:260px;height:260px;border-radius:50%;
+    background:radial-gradient(circle,rgba(63,205,184,.25),transparent 70%);
+  }
+  .top-inner{max-width:1080px;margin:0 auto;position:relative;z-index:1;}
+  .eyebrow{
+    font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--mint); font-weight:600; margin-bottom:10px;
+  }
+  header.top h1{font-size:34px;font-weight:600;line-height:1.15;max-width:640px;}
+  header.top p{max-width:560px;color:#CFE3E0;margin-top:12px;font-size:15px;line-height:1.55;}
+
+  .disclaimer{
+    margin-top:22px;
+    background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.18);
+    border-radius:10px;
+    padding:12px 16px;
+    font-size:12.5px;
+    color:#E6F3F1;
+    max-width:640px;
+    line-height:1.5;
+  }
+  .disclaimer b{color:#fff;}
+
+  .steps-nav{
+    display:flex; gap:6px; margin:-28px auto 0; max-width:1080px;
+    padding:0 20px; position:relative; z-index:2;
+  }
+  .step-pill{
+    flex:1;
+    background:var(--porcelain);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:14px 16px;
+    font-size:13px;
+    font-weight:600;
+    color:var(--ink-soft);
+    box-shadow:0 6px 18px rgba(14,77,72,.08);
+    display:flex; align-items:center; gap:8px;
+  }
+  .step-pill .n{
+    width:22px;height:22px;border-radius:50%;
+    background:var(--mint-soft); color:var(--teal-deep);
+    display:flex;align-items:center;justify-content:center;
+    font-size:11px; flex-shrink:0;
+  }
+  .step-pill.active{ background:var(--teal); color:#fff; }
+  .step-pill.active .n{ background:var(--mint); color:var(--teal-deep); }
+
+  section.card{
+    background:var(--porcelain);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    margin-top:22px;
+    padding:28px;
+    box-shadow:0 4px 16px rgba(14,49,46,.05);
+  }
+  section.card h2{font-size:20px;font-weight:600;margin-bottom:4px;}
+  .sub{color:var(--ink-soft);font-size:13.5px;margin-bottom:18px;}
+
+  /* Upload */
+  .dropzone{
+    border:1.5px dashed #9FC3BE;
+    border-radius:12px;
+    padding:36px 20px;
+    text-align:center;
+    background:var(--mint-soft);
+    cursor:pointer;
+    transition:.15s;
+  }
+  .dropzone:hover{background:#CDEBE3;}
+  .dropzone p{margin:6px 0 0;font-size:13px;color:var(--ink-soft);}
+  .dropzone strong{color:var(--teal-deep);}
+
+  /* Zone selection */
+  .photo-stage{
+    position:relative;
+    max-width:480px;
+    margin:0 auto;
+    user-select:none;
+    border-radius:10px;
+    overflow:hidden;
+    background:#0000;
+  }
+  .photo-stage img{display:block;width:100%;height:auto;}
+  .zone-box{
+    position:absolute;
+    border:2px solid var(--mint);
+    background:rgba(63,205,184,.12);
+    box-shadow:0 0 0 9999px rgba(10,55,51,.28);
+    cursor:move;
+  }
+  .zone-box .handle{
+    position:absolute; right:-7px; bottom:-7px;
+    width:16px;height:16px;border-radius:50%;
+    background:var(--mint); border:2px solid var(--teal-deep);
+    cursor:nwse-resize;
+  }
+  .zone-hint{
+    text-align:center;font-size:12.5px;color:var(--ink-soft);margin-top:10px;
+  }
+
+  /* Controls */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:24px;}
+  @media(max-width:720px){.grid2{grid-template-columns:1fr;}}
+
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-soft);margin-bottom:6px;}
+  .field input[type=text], .field textarea, .field input[type=number]{
+    width:100%;border:1px solid var(--line);border-radius:8px;
+    padding:9px 11px;font-family:inherit;font-size:13.5px;background:#fff;color:var(--ink);
+  }
+  .field textarea{resize:vertical;min-height:56px;}
+  input[type=range]{width:100%; accent-color:var(--teal);}
+  .range-row{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-soft);}
+
+  .shade-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;}
+  .shade-chip{
+    flex:1;min-width:58px;border-radius:9px;border:2px solid transparent;
+    padding:8px 6px 7px;text-align:center;cursor:pointer;
+    background:#fff; box-shadow:inset 0 0 0 1px var(--line);
+  }
+  .shade-chip .swatch{
+    width:100%;height:22px;border-radius:5px;margin-bottom:6px;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);
+  }
+  .shade-chip .lbl{font-size:11px;font-weight:700;color:var(--ink-soft);}
+  .shade-chip.active{border-color:var(--teal); box-shadow:0 0 0 1px var(--teal);}
+  .shade-chip.active .lbl{color:var(--teal-deep);}
+  .estimate-line{
+    margin-top:10px;font-size:12px;color:var(--ink-soft);
+    background:var(--mint-soft);border-radius:8px;padding:8px 11px;
+  }
+  .estimate-line b{color:var(--teal-deep);}
+  .analyzing-badge{
+    display:none;align-items:center;gap:8px;font-size:12px;color:var(--teal-deep);
+    background:var(--mint-soft);border-radius:8px;padding:8px 11px;margin-top:10px;font-weight:600;
+  }
+  .analyzing-badge.show{display:flex;}
+  .analyzing-badge.warn{background:#FDECD2;color:#8A5A16;}
+  .analyzing-badge.warn .spinner-dot{background:#D99A2B;animation:none;}
+  .spinner-dot{
+    width:8px;height:8px;border-radius:50%;background:var(--mint);
+    animation:pulseDot 1s ease-in-out infinite;
+  }
+  @keyframes pulseDot{0%,100%{opacity:.3;transform:scale(.8);}50%{opacity:1;transform:scale(1.15);}}
+
+  .chart-block{margin-bottom:14px;}
+  .chart-label{font-size:12.5px;font-weight:700;color:var(--ink-soft);margin-bottom:8px;}
+  .tooth-row{display:flex;flex-wrap:wrap;gap:5px;}
+  .tooth{
+    width:34px;height:40px;border-radius:6px;border:1.5px solid var(--line);
+    background:#fff;display:flex;align-items:center;justify-content:center;
+    flex-direction:column;cursor:pointer;font-size:10.5px;font-weight:700;color:var(--ink-soft);
+    user-select:none;
+  }
+  .tooth .num{font-size:9.5px;font-weight:600;opacity:.65;}
+  .tooth.missing{background:#FCE9E4;border-color:var(--coral);color:var(--coral);}
+  .tooth.missing::after{content:"✕";font-size:13px;}
+  .tooth.excluded-note{outline:1.5px dashed var(--gold);}
+  .chart-hint{font-size:11.5px;color:var(--ink-soft);margin-top:2px;line-height:1.5;}
+  .diastema-toggle{
+    width:9px;height:40px;border-radius:3px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    background:transparent;border:1px dashed transparent;
+    flex-shrink:0;
+  }
+  .diastema-toggle:hover{border-color:var(--gold);}
+  .diastema-toggle.active{background:rgba(199,161,90,0.28);border:1px solid var(--gold);}
+  .diastema-toggle.active::after{content:"↔";font-size:9px;color:#8A5A16;}
+
+  .material-compare{
+    margin-bottom:18px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:2px 14px;
+  }
+  .material-compare summary{
+    cursor:pointer;padding:10px 0;font-size:13px;font-weight:600;color:var(--teal-deep);
+  }
+  .material-compare table{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0 12px;}
+  .material-compare th, .material-compare td{border:1px solid var(--line);padding:7px 9px;text-align:left;}
+  .material-compare th{background:var(--mint-soft);color:var(--teal-deep);}
+
+  .modal3d-overlay{
+    position:fixed;inset:0;background:rgba(10,40,38,0.55);z-index:1000;
+    display:flex;align-items:center;justify-content:center;padding:20px;
+  }
+  .modal3d-box{
+    background:var(--porcelain);border-radius:14px;max-width:520px;width:100%;
+    box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden;
+  }
+  .modal3d-head{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:14px 16px;background:var(--teal);color:#fff;font-size:13px;font-weight:600;
+  }
+  .modal3d-close{background:none;border:none;color:#fff;font-size:16px;cursor:pointer;}
+  .modal3d-body{
+    height:380px;background:#0c2624;position:relative;
+    display:flex;align-items:center;justify-content:center;touch-action:none;
+  }
+  .modal3d-status{color:#CFE3E0;font-size:13px;text-align:center;padding:0 24px;}
+  .modal3d-hint{padding:10px 16px;font-size:11.5px;color:var(--ink-soft);background:#fff;}
+  .modal3d-toggle{display:flex;gap:8px;padding:10px 16px 0;background:#fff;}
+  .modal3d-toggle-btn{
+    flex:1;padding:8px;border-radius:8px;border:1px solid var(--line);background:#fff;
+    font-size:12.5px;font-weight:600;color:var(--ink-soft);cursor:pointer;
+  }
+  .modal3d-toggle-btn.active{background:var(--teal);color:#fff;border-color:var(--teal);}
+  .modal3d-scan-import{padding:12px 16px 14px;background:#fff;border-top:1px solid var(--line);}
+  .scan-import-label{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    background:var(--teal);color:#fff;font-size:13px;font-weight:700;
+    padding:12px 14px;border-radius:9px;cursor:pointer;text-align:center;
+    box-shadow:0 2px 8px rgba(14,77,72,.25);
+  }
+  .scan-import-label:hover{background:var(--teal-deep);}
+  .scan-import-label:active{transform:translateY(1px);}
+  #scanFileInput{
+    position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+    clip:rect(0,0,0,0);white-space:nowrap;border:0;
+  }
+  .scan-import-status{font-size:11px;color:var(--ink-soft);margin-top:8px;line-height:1.5;}
+  .scan-import-caption{font-size:11px;color:var(--ink-soft);margin-top:7px;line-height:1.4;}
+
+  .gapfill-caption{font-size:11.5px;color:var(--ink-soft);margin-top:8px;line-height:1.5;background:var(--mint-soft);border-radius:8px;padding:8px 10px;}
+
+  .prosth-desc{
+    margin-top:8px;background:#fff;border:1px solid var(--line);border-radius:8px;
+    padding:10px 12px;font-size:12px;color:var(--ink-soft);line-height:1.55;
+  }
+  .field select{
+    width:100%;border:1px solid var(--line);border-radius:8px;
+    padding:9px 11px;font-family:inherit;font-size:13.5px;background:#fff;color:var(--ink);
+  }
+
+  .dx-result-card{
+    background:var(--mint-soft);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--teal-deep);
+  }
+  .dx-result-card h4{font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px;color:var(--teal);}
+  .dx-result-card .kclass{font-size:20px;font-family:'Fraunces',serif;font-weight:600;margin-bottom:4px;}
+  .dx-result-card .reason{font-size:12px;line-height:1.55;color:var(--ink-soft);}
+  .dx-result-card .reason b{color:var(--teal-deep);}
+  .dx-override{margin-top:8px;}
+  .dx-override select{font-size:12px;padding:5px 7px;border-radius:6px;border:1px solid var(--line);}
+
+  .tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;}
+  .tab{
+    padding:9px 16px;border-radius:999px;border:1px solid var(--line);
+    background:#fff;font-size:13px;font-weight:600;cursor:pointer;color:var(--ink-soft);
+  }
+  .tab.active{background:var(--teal);border-color:var(--teal);color:#fff;}
+  .tab .tag{
+    font-size:10px;margin-left:6px;padding:1px 6px;border-radius:6px;
+    background:var(--mint-soft);color:var(--teal-deep);
+  }
+  .tab.active .tag{background:rgba(255,255,255,.2);color:#fff;}
+
+  /* before/after */
+  .ba-wrap{
+    position:relative;max-width:480px;margin:0 auto;border-radius:10px;overflow:hidden;
+    box-shadow:0 8px 24px rgba(14,49,46,.15);
+  }
+  .ba-wrap img, .ba-wrap canvas{display:block;width:100%;height:auto;}
+  .ba-after{position:absolute;top:0;left:0;height:100%;overflow:hidden;}
+  .ba-after img, .ba-after canvas{width:var(--fixw,480px);max-width:none;height:100%;}
+  .ba-slider{
+    position:absolute;top:0;bottom:0;width:3px;background:#fff;
+    box-shadow:0 0 0 1px rgba(0,0,0,.15);
+  }
+  .ba-slider::after{
+    content:"◂ ▸";
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    background:#fff;color:var(--teal-deep);font-size:11px;font-weight:700;
+    width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 2px 8px rgba(0,0,0,.25);
+  }
+  .ba-input{width:100%;margin-top:10px;}
+  .ba-labels{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-soft);margin-top:2px;}
+
+  /* option card summary */
+  .opt-summary{
+    background:var(--mint-soft); border-radius:10px; padding:16px; margin-top:16px;
+    font-size:13px; color:var(--teal-deep); line-height:1.6;
+  }
+  .opt-summary b{display:block;font-size:14px;margin-bottom:4px;}
+
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;
+    background:var(--teal);color:#fff;border:none;border-radius:9px;
+    padding:11px 20px;font-size:14px;font-weight:600;cursor:pointer;
+    font-family:inherit;
+  }
+  .btn:hover{background:var(--teal-deep);}
+  .btn.ghost{background:#fff;color:var(--teal-deep);border:1px solid var(--line);}
+  .btn.coral{background:var(--coral);}
+  .btn.coral:hover{background:#C94E3A;}
+  .btn-icon{width:16px;height:16px;flex-shrink:0;}
+  .icon-btn{justify-content:center;}
+  .actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap;}
+
+  /* report */
+  #reportView{display:none;}
+  .report-sheet{
+    background:#fff;border:1px solid var(--line);border-radius:12px;padding:36px;
+    max-width:720px;margin:0 auto;
+  }
+  .report-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--teal);padding-bottom:16px;margin-bottom:20px;}
+  .report-head h2{color:var(--teal-deep);font-size:22px;}
+  .report-head .meta{font-size:12px;color:var(--ink-soft);text-align:right;}
+  .report-photos{display:flex;gap:14px;margin:18px 0;}
+  .report-photos figure{margin:0;flex:1;text-align:center;}
+  .report-photos img,.report-photos canvas{width:100%;border-radius:8px;border:1px solid var(--line);}
+  .report-photos figcaption{font-size:11px;color:var(--ink-soft);margin-top:6px;}
+  .report-section{margin-bottom:18px;}
+  .report-section h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--teal);margin-bottom:8px;}
+  .report-section p, .report-section li{font-size:13.5px;line-height:1.6;color:var(--ink);}
+  table.opt-table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px;}
+  table.opt-table th, table.opt-table td{border:1px solid var(--line);padding:8px 10px;text-align:left;}
+  table.opt-table th{background:var(--mint-soft);color:var(--teal-deep);}
+  .selected-row{background:#FFF3E9;font-weight:600;}
+  .consent-line{
+    margin-top:24px;border-top:1px solid var(--line);padding-top:16px;font-size:12px;color:var(--ink-soft);
+  }
+  .footer-note{
+    text-align:center;font-size:11.5px;color:var(--ink-soft);margin-top:36px;line-height:1.6;
+  }
+  @media print{
+    header.top, .steps-nav, .actions, #builderView{display:none !important;}
+    body{background:#fff;}
+    .report-sheet{box-shadow:none;border:none;}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-inner">
+    <div class="eyebrow">Phase 1 — Prototype</div>
+    <h1>ProsthoSmile Sim</h1>
+    <p>Outil d'aide à la communication : importez une photo, simulez trois niveaux de réhabilitation, et générez un rapport patient clair — validé à chaque étape par le chirurgien-dentiste.</p>
+    <div class="disclaimer">
+      <b>Rappel important :</b> ce logiciel ne pose aucun diagnostic automatique définitif. Il s'agit d'un outil d'aide à la communication, à la motivation et à la planification préliminaire, sous validation obligatoire du praticien.
+    </div>
+  </div>
+</header>
+
+<div class="steps-nav" id="stepsNav">
+  <div class="step-pill active" data-step="1"><span class="n">1</span> Photo</div>
+  <div class="step-pill" data-step="2"><span class="n">2</span> Zone dentaire</div>
+  <div class="step-pill" data-step="3"><span class="n">3</span> Diagnostic</div>
+  <div class="step-pill" data-step="4"><span class="n">4</span> Simulations</div>
+  <div class="step-pill" data-step="5"><span class="n">5</span> Rapport patient</div>
+</div>
+
+<div class="wrap">
+<div id="builderView">
+
+  <!-- STEP 1 -->
+  <section class="card" id="step1">
+    <h2>1. Photo du patient</h2>
+    <div class="sub">Sourire de face, bonne luminosité, lèvres légèrement ouvertes si possible.</div>
+    <div class="dropzone" id="dropzone">
+      <strong>Cliquez pour importer</strong> ou glissez-déposez une photo
+      <p>JPG ou PNG · reste dans votre navigateur, rien n'est envoyé à un serveur</p>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none;">
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="card" id="step2" style="display:none;">
+    <h2>2. Délimiter la zone dentaire</h2>
+    <div class="sub">Déplacez et redimensionnez le cadre sur la zone sourire/dents (poignée en bas à droite).</div>
+    <div class="photo-stage" id="photoStage">
+      <img id="basePhoto" src="" alt="photo patient">
+      <div class="zone-box" id="zoneBox"><div class="handle" id="zoneHandle"></div></div>
+    </div>
+    <div class="zone-hint">La simulation de teinte s'appliquera uniquement à l'intérieur de ce cadre.</div>
+    <div class="analyzing-badge" id="autoDetectBadge" style="max-width:480px;margin:10px auto 0;"></div>
+    <div class="actions"><button class="btn" id="toStep3">Continuer vers le diagnostic →</button></div>
+  </section>
+
+  <!-- STEP 3: DIAGNOSTIC (Kennedy + Applegate) -->
+  <section class="card" id="step3diag" style="display:none;">
+    <h2>3. Diagnostic dentaire — Classification de Kennedy</h2>
+    <div class="sub">Cochez les dents absentes sur chaque arcade. Le système calcule la classe de Kennedy et les espaces de modification selon les Règles d'Applegate, et l'affiche avec son raisonnement — à valider ou corriger.</div>
+
+    <div class="chart-block">
+      <div class="chart-label">Arcade maxillaire (haut)</div>
+      <div class="tooth-row" id="maxRow"></div>
+    </div>
+    <div class="chart-block">
+      <div class="chart-label">Arcade mandibulaire (bas)</div>
+      <div class="tooth-row" id="mandRow"></div>
+    </div>
+    <div class="chart-hint">Touchez une dent pour la marquer absente / présente. Touchez le petit espace <b>entre deux dents</b> pour marquer un diastème. Les 3<sup>èmes</sup> molaires (18, 28, 38, 48) absentes sont automatiquement exclues du calcul (Règle d'Applegate n°2) — un encadré doré indique les dents exclues. Vous pouvez toujours corriger la classe manuellement ci-dessous si un cas particulier l'exige.</div>
+
+    <div class="grid2" style="margin-top:20px;">
+      <div class="dx-result-card" id="maxResult"></div>
+      <div class="dx-result-card" id="mandResult"></div>
+    </div>
+
+    <div class="field" style="margin-top:18px;">
+      <label>Autres observations cliniques (DVO, esthétique, état gingival, etc.)</label>
+      <textarea id="diagNotesInput" placeholder="Notes libres du praticien..."></textarea>
+    </div>
+
+    <div class="actions">
+      <button class="btn ghost" id="backTo2fromDiag">← Zone dentaire</button>
+      <button class="btn" id="toStep4">Continuer vers les simulations →</button>
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="card" id="step4" style="display:none;">
+    <h2>4. Simulations avant / après</h2>
+    <div class="sub">Trois options prêtes à discuter en consultation — ajustez le texte et le curseur selon le cas clinique.</div>
+
+    <div class="tabs" id="optTabs"></div>
+    <details class="material-compare">
+      <summary>Comparer les types de restauration existants</summary>
+      <div id="materialCompareBody"></div>
+    </details>
+
+    <div class="grid2">
+      <div>
+        <div class="ba-wrap" id="baWrap">
+          <img id="baBase" src="">
+          <div class="ba-after" id="baAfter"><canvas id="baCanvas"></canvas></div>
+          <div class="ba-slider" id="baSliderLine" style="left:50%;"></div>
+        </div>
+        <input type="range" id="baRange" class="ba-input" min="0" max="100" value="50">
+        <div class="ba-labels"><span>Avant</span><span>Après (simulation)</span></div>
+        <div class="gapfill-caption" id="gapFillCaption"></div>
+        <button class="btn ghost icon-btn" id="open3dBtn" style="margin-top:10px;width:100%;"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg> Aperçu 3D (bêta) — faire pivoter le sourire</button>
+
+        <div class="field" style="margin-top:18px;">
+          <label>Teinte cible (échelle VITA, indicative)</label>
+          <div class="shade-row" id="shadeRow"></div>
+        </div>
+        <div class="estimate-line" id="estimateLine">Teinte actuelle estimée : —</div>
+        <div class="analyzing-badge" id="analyzingBadge"><span class="spinner-dot"></span> Analyse de la teinte en cours…</div>
+
+        <div class="field" style="margin-top:18px;">
+          <label>Type de restauration / matériau</label>
+          <select id="prosthTypeSelect"></select>
+        </div>
+        <div class="prosth-desc" id="prosthDescBox"></div>
+      </div>
+
+      <div>
+        <div class="field">
+          <label>Libellé de l'option</label>
+          <input type="text" id="optLabel">
+        </div>
+        <div class="field">
+          <label>Solution proposée</label>
+          <textarea id="optSolution"></textarea>
+        </div>
+        <div class="field">
+          <label>Avantages</label>
+          <textarea id="optAdv"></textarea>
+        </div>
+        <div class="field">
+          <label>Limites</label>
+          <textarea id="optLimits"></textarea>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>Nombre de séances</label><input type="text" id="optSessions"></div>
+          <div class="field"><label>Coût indicatif (XAF)</label><input type="text" id="optCost"></div>
+        </div>
+        <div class="opt-summary" id="optSummaryLive"></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn ghost" id="backTo3diag">← Diagnostic</button>
+      <button class="btn" id="toStep5">Générer le rapport patient →</button>
+    </div>
+  </section>
+
+</div>
+
+<!-- REPORT -->
+<div id="reportView">
+  <section class="card" style="background:transparent;border:none;box-shadow:none;padding:0;">
+    <div class="report-sheet" id="reportSheet">
+      <div class="report-head">
+        <div>
+          <div class="eyebrow" style="color:var(--teal);">ProsthoSmile Sim</div>
+          <h2>Rapport de consultation esthétique / prothétique</h2>
+        </div>
+        <div class="meta">
+          <div id="reportDate"></div>
+          <div>Réf. simulation préliminaire</div>
+        </div>
+      </div>
+
+      <div class="report-section">
+        <h3>Patient</h3>
+        <div class="grid2">
+          <div class="field"><label>Nom du patient</label><input type="text" id="patName" placeholder="Nom, prénom"></div>
+          <div class="field"><label>Praticien</label><input type="text" id="patDoc" placeholder="Dr. ..."></div>
+        </div>
+      </div>
+
+      <div class="report-section">
+        <h3>Photos</h3>
+        <div class="report-photos">
+          <figure><img id="repPhotoBefore" src=""><figcaption>Photo initiale</figcaption></figure>
+          <figure><canvas id="repPhotoAfter"></canvas><figcaption id="repAfterCaption">Simulation — option sélectionnée</figcaption></figure>
+        </div>
+      </div>
+
+      <div class="report-section">
+        <h3>Diagnostic esthétique / prothétique</h3>
+        <textarea id="diagText" style="width:100%;min-height:70px;border:1px solid var(--line);border-radius:8px;padding:10px;font-family:inherit;font-size:13.5px;" placeholder="Observations cliniques : ligne du sourire, teinte, édentements, asymétrie, DVO..."></textarea>
+      </div>
+
+      <div class="report-section">
+        <h3>Options thérapeutiques proposées</h3>
+        <table class="opt-table" id="optTable">
+          <thead><tr><th>Option</th><th>Solution</th><th>Matériau</th><th>Séances</th><th>Coût indicatif</th></tr></thead>
+          <tbody id="optTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="report-section">
+        <h3>Consentement éclairé</h3>
+        <p style="font-size:12.5px;color:var(--ink-soft);">Les simulations présentées ci-dessus sont des projections indicatives destinées à faciliter la discussion et la prise de décision. Elles ne constituent pas un engagement de résultat esthétique final, qui dépend de l'anatomie du patient, du plan de traitement définitif et de sa validation par le chirurgien-dentiste.</p>
+      </div>
+
+      <div class="consent-line">
+        Signature du patient : ______________________ &nbsp;&nbsp;&nbsp; Signature du praticien : ______________________
+      </div>
+    </div>
+
+    <div class="actions" style="max-width:720px;margin:20px auto 0;">
+      <button class="btn ghost" id="backTo4">← Modifier les simulations</button>
+      <button class="btn coral icon-btn" onclick="window.print()"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> Imprimer / Enregistrer en PDF</button>
+    </div>
+  </section>
+</div>
+
+<div id="modal3d" class="modal3d-overlay" style="display:none;">
+  <div class="modal3d-box">
+    <div class="modal3d-head">
+      <span>Aperçu 3D (bêta) — maquette schématique de l'arcade</span>
+      <button id="close3dBtn" class="modal3d-close">✕</button>
+    </div>
+    <div id="modal3dBody" class="modal3d-body">
+      <div id="modal3dStatus" class="modal3d-status">Chargement du moteur 3D…</div>
+    </div>
+    <div id="modal3dToggle" class="modal3d-toggle" style="display:none;">
+      <button id="modal3dBefore" class="modal3d-toggle-btn">Avant</button>
+      <button id="modal3dAfter" class="modal3d-toggle-btn active">Après (traitement)</button>
+    </div>
+    <div class="modal3d-hint">Glissez pour faire pivoter. Maquette schématique générique positionnée selon votre diagnostic (formes de dents génériques, pas la géométrie exacte de ce patient) — une reconstruction anatomique réelle nécessite un scanner intra-oral ou CBCT.</div>
+    <div class="modal3d-scan-import">
+      <label for="scanFileInput" class="scan-import-label icon-btn"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg> Importer un scan réel (.STL, .OBJ ou .PLY)</label>
+      <input type="file" id="scanFileInput" accept=".stl,.obj,.ply">
+      <div class="scan-import-caption">Une fois chargé, touchez le scan pour simuler un traitement à cet endroit.</div>
+      <div id="scanImportStatus" class="scan-import-status"></div>
+    </div>
+  </div>
+</div>
+
+<div class="footer-note">
+  ProsthoSmile Sim · Simulation de teinte par masquage automatique des dents (zone dentaire ajustable) et décalage colorimétrique en espace LAB, échelle indicative de type VITA.<br>
+  La correction de forme/alignement et la détection faciale automatique complète sont prévues en Phase 2.
+</div>
+
+</div>
+
+<script>
+// ---------- State ----------
+// VITA-inspired shade swatches, ordered from current/reference toward bleach.
+// dL/da/db are LAB deltas applied to each pixel's *own* detected lightness/chroma,
+// not absolute target values — this keeps each patient's natural texture and
+// shadow structure while shifting the overall shade. Purely a visual aid.
+const SHADE_SWATCHES = [
+  { key:'A3', label:'A3', hex:'#D9C495', dL:0,  da:0,   db:0   },
+  { key:'A2', label:'A2', hex:'#E2CFA6', dL:9,  da:-1,  db:-6  },
+  { key:'A1', label:'A1', hex:'#E9D9B8', dL:15, da:-1.7,db:-11 },
+  { key:'B1', label:'B1', hex:'#F0E4C7', dL:18, da:-2, db:-13 },
+  { key:'BL', label:'0M1/BL', hex:'#F8F1DE', dL:24, da:-2.7, db:-17 }
+];
+function swatchByKey(k){ return SHADE_SWATCHES.find(s=>s.key===k) || SHADE_SWATCHES[0]; }
+
+// Prosthesis material types — each has a real clinical description and a
+// distinct visual treatment applied to the simulation, not just a label.
+const PROSTH_TYPES = {
+  resine:     { label:'PAP résine acrylique', short:'Résine', desc:'Base en résine rose avec crochets métalliques visibles. Solution éprouvée et économique, mais plus volumineuse et moins discrète en bouche.', visual:'resine' },
+  metallique: { label:'Châssis métallique (chrome-cobalt)', short:'Châssis métal', desc:'Armature métallique fine, meilleure rétention et confort que la résine seule, moins encombrante. Coût intermédiaire.', visual:'metallique' },
+  valplast:   { label:'Valplast (base flexible)', short:'Valplast', desc:'Base thermoplastique flexible, sans métal visible, très discrète. Peut être moins indiquée pour de grands édentements postérieurs.', visual:'invisible' },
+  silicone:   { label:'Silicone souple', short:'Silicone', desc:'Matériau souple utilisé pour le confort (base ou rebasage), souvent associé à un châssis. Bonne tolérance gingivale.', visual:'invisible' },
+  fixe:       { label:'Prothèse fixe / implant', short:'Fixe / implant', desc:'Couronne, bridge ou prothèse implanto-portée, ne se retire pas — aspect le plus proche possible d\'une dent naturelle.', visual:'fixe' }
+};
+const PROSTH_ORDER = ['resine','metallique','valplast','silicone','fixe'];
+
+const state = {
+  imgEl: null,
+  natW: 0, natH: 0,
+  zone: { x: 0.28, y: 0.55, w: 0.44, h: 0.16 }, // relative to displayed image
+  activeOpt: 'A',
+  options: {
+    A: { label:'Option A — Économique', solution:'Prothèse amovible partielle ou restauration simple.', adv:'Coût réduit, délai court, réversible.', limits:'Confort et esthétique limités, entretien régulier nécessaire.', sessions:'2–3 séances', cost:'80 000 – 150 000', targetShade:'A2', prosthType:'resine' },
+    B: { label:'Option B — Standard', solution:'Bridge ou couronnes céramo-métalliques (ou PAP améliorée).', adv:'Bon compromis esthétique/durabilité, fonction mastication rétablie.', limits:'Taille de dents adjacentes parfois nécessaire, coût intermédiaire.', sessions:'4–6 séances', cost:'250 000 – 500 000', targetShade:'A1', prosthType:'metallique' },
+    C: { label:'Option C — Premium', solution:'Implants, couronnes zircone, facettes, réhabilitation esthétique globale.', adv:'Résultat le plus naturel et durable, préservation des dents saines.', limits:'Coût plus élevé, délai de traitement plus long (cicatrisation implantaire).', sessions:'6–10 séances (sur plusieurs mois)', cost:'700 000 – 1 500 000+', targetShade:'BL', prosthType:'fixe' }
+  }
+};
+
+// ---------- Step nav ----------
+function showStep(n){
+  document.querySelectorAll('.step-pill').forEach(p=>p.classList.toggle('active', +p.dataset.step === n));
+  ['step1','step2','step3diag','step4'].forEach((id,i)=>{
+    document.getElementById(id).style.display = (i+1===n) ? '' : 'none';
+  });
+  document.getElementById('reportView').style.display = 'none';
+  document.getElementById('builderView').style.display = '';
+}
+document.querySelectorAll('.step-pill').forEach(p=>{
+  p.addEventListener('click', ()=>{
+    const n = +p.dataset.step;
+    if(n===5){ if(state.imgEl) buildReport(); return; }
+    if(n>1 && !state.imgEl) return;
+    showStep(n);
+  });
+});
+
+// ---------- Step 1: upload ----------
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+dropzone.addEventListener('click', ()=>fileInput.click());
+dropzone.addEventListener('dragover', e=>{e.preventDefault(); dropzone.style.background='#CDEBE3';});
+dropzone.addEventListener('dragleave', ()=>dropzone.style.background='');
+dropzone.addEventListener('drop', e=>{
+  e.preventDefault();
+  if(e.dataTransfer.files[0]) loadPhoto(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e=>{
+  if(e.target.files[0]) loadPhoto(e.target.files[0]);
+});
+
+function loadPhoto(file){
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    const img = new Image();
+    img.onload = ()=>{
+      state.imgEl = img;
+      state.natW = img.naturalWidth;
+      state.natH = img.naturalHeight;
+      document.getElementById('basePhoto').src = ev.target.result;
+      document.getElementById('baBase').src = ev.target.result;
+      document.getElementById('repPhotoBefore').src = ev.target.result;
+      showStep(2);
+      requestAnimationFrame(initZoneBox);
+      const badge = document.getElementById('autoDetectBadge');
+      badge.className = 'analyzing-badge show';
+      badge.innerHTML = '<span class="spinner-dot"></span> Détection automatique de la bouche…';
+      if(window.runAutoMouthDetection){
+        window.runAutoMouthDetection();
+      } else {
+        window.applyAutoDetectedZone(null, false);
+      }
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+window.getUploadedImageEl = function(){ return state.imgEl; };
+
+window.applyAutoDetectedZone = function(box, found){
+  const badge = document.getElementById('autoDetectBadge');
+  if(found && box){
+    state.zone = box;
+    applyZoneBoxStyle();
+    badge.className = 'analyzing-badge show';
+    badge.innerHTML = '✓ Zone détectée automatiquement — ajustez si besoin.';
+  } else {
+    badge.className = 'analyzing-badge show warn';
+    badge.innerHTML = '⚠ Détection automatique indisponible — positionnez la zone manuellement.';
+  }
+};
+
+// ---------- Step 2: zone box (drag + resize) ----------
+const zoneBox = document.getElementById('zoneBox');
+const zoneHandle = document.getElementById('zoneHandle');
+const photoStage = document.getElementById('photoStage');
+
+function initZoneBox(){ applyZoneBoxStyle(); }
+function applyZoneBoxStyle(){
+  zoneBox.style.left = (state.zone.x*100)+'%';
+  zoneBox.style.top = (state.zone.y*100)+'%';
+  zoneBox.style.width = (state.zone.w*100)+'%';
+  zoneBox.style.height = (state.zone.h*100)+'%';
+}
+applyZoneBoxStyle();
+
+let dragMode = null, dragStart = null;
+zoneBox.addEventListener('pointerdown', e=>{
+  if(e.target === zoneHandle) return;
+  dragMode = 'move';
+  dragStart = {x:e.clientX,y:e.clientY, zone:{...state.zone}};
+  zoneBox.setPointerCapture(e.pointerId);
+});
+zoneHandle.addEventListener('pointerdown', e=>{
+  e.stopPropagation();
+  dragMode = 'resize';
+  dragStart = {x:e.clientX,y:e.clientY, zone:{...state.zone}};
+  zoneHandle.setPointerCapture(e.pointerId);
+});
+window.addEventListener('pointermove', e=>{
+  if(!dragMode) return;
+  const rect = photoStage.getBoundingClientRect();
+  const dx = (e.clientX-dragStart.x)/rect.width;
+  const dy = (e.clientY-dragStart.y)/rect.height;
+  if(dragMode==='move'){
+    state.zone.x = clamp(dragStart.zone.x+dx, 0, 1-state.zone.w);
+    state.zone.y = clamp(dragStart.zone.y+dy, 0, 1-state.zone.h);
+  } else {
+    state.zone.w = clamp(dragStart.zone.w+dx, 0.08, 1-state.zone.x);
+    state.zone.h = clamp(dragStart.zone.h+dy, 0.05, 1-state.zone.y);
+  }
+  applyZoneBoxStyle();
+});
+window.addEventListener('pointerup', ()=>{ dragMode=null; });
+function clamp(v,min,max){return Math.min(max,Math.max(min,v));}
+
+// ================= Step 3 (Diagnostic): tooth chart + Kennedy/Applegate engine =================
+// FDI notation, sequential arch order (index 0-7 = one quadrant molar→incisor,
+// index 8-15 = other side incisor→molar). Midline sits between index 7 and 8.
+const MAX_TEETH  = [18,17,16,15,14,13,12,11, 21,22,23,24,25,26,27,28];
+const MAND_TEETH = [48,47,46,45,44,43,42,41, 31,32,33,34,35,36,37,38];
+const THIRD_MOLARS = [18,28,38,48];
+
+state.dental = {
+  max:  MAX_TEETH.map(()=>true),   // true = present
+  mand: MAND_TEETH.map(()=>true),
+  maxOverride: '',   // manual override of computed class, e.g. "Classe II"
+  mandOverride: '',
+  maxDiastema: new Array(15).fill(false),  // gap i = space between index i and i+1
+  mandDiastema: new Array(15).fill(false)
+};
+
+function initToothChart(){
+  buildToothRow('maxRow', MAX_TEETH, 'max', 'maxDiastema');
+  buildToothRow('mandRow', MAND_TEETH, 'mand', 'mandDiastema');
+  runKennedyAndRender();
+}
+
+function buildToothRow(containerId, teethList, archKey, diastemaKey){
+  const row = document.getElementById(containerId);
+  row.innerHTML = '';
+  teethList.forEach((toothNum, idx)=>{
+    const btn = document.createElement('div');
+    btn.className = 'tooth';
+    btn.innerHTML = `<div class="num">${toothNum}</div>`;
+    btn.addEventListener('click', ()=>{
+      state.dental[archKey][idx] = !state.dental[archKey][idx];
+      buildToothRow(containerId, teethList, archKey, diastemaKey);
+      runKennedyAndRender();
+    });
+    row.appendChild(btn);
+    if(idx < teethList.length-1){
+      const gap = document.createElement('div');
+      gap.className = 'diastema-toggle' + (state.dental[diastemaKey][idx] ? ' active' : '');
+      gap.title = 'Marquer/retirer un diastème entre ces deux dents';
+      gap.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        state.dental[diastemaKey][idx] = !state.dental[diastemaKey][idx];
+        buildToothRow(containerId, teethList, archKey, diastemaKey);
+        runKennedyAndRender();
+      });
+      row.appendChild(gap);
+    }
+  });
+  refreshToothRowStyles(containerId, teethList, archKey);
+}
+function refreshToothRowStyles(containerId, teethList, archKey){
+  const present = state.dental[archKey];
+  const excluded = computeExcludedSet(teethList, present);
+  const toothEls = document.getElementById(containerId).querySelectorAll('.tooth');
+  toothEls.forEach((el,idx)=>{
+    el.classList.toggle('missing', !present[idx]);
+    el.classList.toggle('excluded-note', excluded.has(idx));
+  });
+}
+
+// Applegate Rule 2: a missing 3rd molar not intended for replacement is excluded
+// from the classification (treated as if the arch simply ends earlier there).
+function computeExcludedSet(teethList, present){
+  const excluded = new Set();
+  teethList.forEach((toothNum, idx)=>{
+    if(THIRD_MOLARS.includes(toothNum) && !present[idx]) excluded.add(idx);
+  });
+  return excluded;
+}
+
+// Core Kennedy classification for one arch (16-position present[] array).
+// Returns {className, reasonHtml, modificationCount}
+function classifyArch(teethList, present){
+  const n = present.length; // 16
+  const excluded = computeExcludedSet(teethList, present);
+
+  // Trim effective bounds inward from each distal end past excluded (missing,
+  // non-replaced 3rd-molar) positions.
+  let effRight = 0;
+  while(effRight <= 7 && excluded.has(effRight)) effRight++;
+  let effLeft = 15;
+  while(effLeft >= 8 && excluded.has(effLeft)) effLeft--;
+
+  if(effRight > 7 || effLeft < 8){
+    return { className:'Non classable', reasonHtml:'Trop de dents exclues pour déterminer une arcade exploitable.', modificationCount:0, spaces:[] };
+  }
+
+  // Find edentulous spaces (contiguous missing runs) within [effRight, effLeft],
+  // skipping excluded positions as if they don't exist.
+  const spaces = [];
+  let i = effRight;
+  while(i <= effLeft){
+    if(excluded.has(i)){ i++; continue; }
+    if(!present[i]){
+      const start = i;
+      while(i <= effLeft && (!present[i] || excluded.has(i))) i++;
+      const end = i-1;
+      spaces.push({
+        start, end,
+        isFreeEndRight: start===effRight,
+        isFreeEndLeft: end===effLeft,
+        crossesMidline: start<=7 && end>=8
+      });
+    } else {
+      i++;
+    }
+  }
+
+  const label = i0=>teethList[i0];
+  const spaceLabel = s => s.start===s.end ? `${label(s.start)}` : `${label(s.start)}–${label(s.end)}`;
+
+  if(spaces.length===0){
+    return { className:'Arcade complète', reasonHtml:'Aucune dent manquante prise en compte — classification de Kennedy non applicable.', modificationCount:0, spaces:[] };
+  }
+
+  const freeEndSpaces = spaces.filter(s=>s.isFreeEndRight || s.isFreeEndLeft);
+
+  let className, determinant, modifications;
+
+  if(freeEndSpaces.some(s=>s.isFreeEndRight) && freeEndSpaces.some(s=>s.isFreeEndLeft)){
+    className = 'Classe I de Kennedy';
+    determinant = freeEndSpaces;
+    modifications = spaces.filter(s=>!freeEndSpaces.includes(s));
+  } else if(freeEndSpaces.length>0){
+    className = 'Classe II de Kennedy';
+    determinant = [freeEndSpaces[0]];
+    modifications = spaces.filter(s=>s!==freeEndSpaces[0]);
+  } else if(spaces.length===1 && spaces[0].crossesMidline){
+    className = 'Classe IV de Kennedy';
+    determinant = [spaces[0]];
+    modifications = []; // Règle d'Applegate n°8 : pas de modification en Classe IV
+  } else {
+    // most posterior bounded space determines the class (Règle n°5)
+    const sorted = [...spaces].sort((a,b)=>{
+      const distA = Math.min(a.start-effRight, effLeft-a.end);
+      const distB = Math.min(b.start-effRight, effLeft-b.end);
+      return distA-distB;
+    });
+    className = 'Classe III de Kennedy';
+    determinant = [sorted[0]];
+    modifications = spaces.filter(s=>s!==sorted[0]);
+  }
+
+  const modCount = modifications.length;
+  let reasonHtml = `Espace(s) déterminant(s) : <b>${determinant.map(spaceLabel).join(', ')}</b>. `;
+  if(modCount>0){
+    reasonHtml += `Espace(s) de modification (Règle n°6) : <b>${modifications.map(spaceLabel).join(', ')}</b> — soit ${modCount} modification${modCount>1?'s':''}.`;
+  } else {
+    reasonHtml += `Aucun espace de modification.`;
+  }
+  if(excluded.size>0){
+    reasonHtml += ` 3<sup>e</sup> molaire(s) exclue(s) du calcul (Règle n°2) : ${[...excluded].map(label).join(', ')}.`;
+  }
+
+  return { className, reasonHtml, modificationCount: modCount, spaces };
+}
+
+function runKennedyAndRender(){
+  const maxResult = classifyArch(MAX_TEETH, state.dental.max);
+  const mandResult = classifyArch(MAND_TEETH, state.dental.mand);
+  renderDxCard('maxResult', 'Arcade maxillaire', maxResult, 'maxOverride');
+  renderDxCard('mandResult', 'Arcade mandibulaire', mandResult, 'mandOverride');
+  refreshToothRowStyles('maxRow', MAX_TEETH, 'max');
+  refreshToothRowStyles('mandRow', MAND_TEETH, 'mand');
+}
+
+const KENNEDY_OPTIONS = ['Classe I de Kennedy','Classe II de Kennedy','Classe III de Kennedy','Classe IV de Kennedy','Arcade complète'];
+
+function renderDxCard(containerId, archLabel, result, overrideKey){
+  const el = document.getElementById(containerId);
+  const current = state.dental[overrideKey] || result.className;
+  el.innerHTML = `
+    <h4>${archLabel}</h4>
+    <div class="kclass">${current}</div>
+    <div class="reason">${result.reasonHtml}${state.dental[overrideKey] ? ' <b>(classe corrigée manuellement par le praticien)</b>' : ''}</div>
+    <div class="dx-override">
+      <label style="font-size:11px;color:var(--ink-soft);">Corriger si besoin : </label>
+      <select data-override="${overrideKey}">
+        <option value="">— Utiliser le calcul automatique (${result.className}) —</option>
+        ${KENNEDY_OPTIONS.map(o=>`<option value="${o}" ${current===o && state.dental[overrideKey] ? 'selected':''}>${o}</option>`).join('')}
+      </select>
+    </div>
+  `;
+  el.querySelector('select').addEventListener('change', e=>{
+    state.dental[overrideKey] = e.target.value;
+    renderDxCard(containerId, archLabel, result, overrideKey);
+  });
+}
+
+document.getElementById('toStep3').addEventListener('click', ()=>{
+  showStep(3);
+  requestAnimationFrame(initToothChart);
+});
+document.getElementById('backTo2fromDiag').addEventListener('click', ()=>showStep(2));
+
+document.getElementById('toStep4').addEventListener('click', ()=>{
+  showStep(4);
+  buildTabs();
+  buildMaterialCompareTable();
+  loadOptionIntoForm(state.activeOpt);
+  renderSimulation();
+});
+document.getElementById('backTo3diag').addEventListener('click', ()=>showStep(3));
+
+// ---------- Step 3: tabs + form ----------
+function buildTabs(){
+  const tabs = document.getElementById('optTabs');
+  tabs.innerHTML = '';
+  Object.keys(state.options).forEach(key=>{
+    const o = state.options[key];
+    const d = document.createElement('div');
+    d.className = 'tab' + (key===state.activeOpt ? ' active':'');
+    d.innerHTML = o.label.split('—')[0].trim() + ' <span class="tag">'+o.label.split('—')[1].trim()+'</span>';
+    d.addEventListener('click', ()=>{
+      saveFormIntoOption(state.activeOpt);
+      state.activeOpt = key;
+      buildTabs();
+      loadOptionIntoForm(key);
+      renderSimulation();
+    });
+    tabs.appendChild(d);
+  });
+}
+function buildMaterialCompareTable(){
+  const el = document.getElementById('materialCompareBody');
+  if(el.dataset.built) return;
+  el.dataset.built = '1';
+  el.innerHTML = `<table><thead><tr><th>Type</th><th>Description</th></tr></thead><tbody>
+    ${PROSTH_ORDER.map(k=>{
+      const t = PROSTH_TYPES[k];
+      return `<tr><td><b>${t.label}</b></td><td>${t.desc}</td></tr>`;
+    }).join('')}
+  </tbody></table>`;
+}
+
+function buildShadeRow(){
+  const row = document.getElementById('shadeRow');
+  row.innerHTML = '';
+  SHADE_SWATCHES.forEach(s=>{
+    const chip = document.createElement('div');
+    chip.className = 'shade-chip' + (state.options[state.activeOpt].targetShade===s.key ? ' active':'');
+    chip.innerHTML = `<div class="swatch" style="background:${s.hex}"></div><div class="lbl">${s.label}</div>`;
+    chip.addEventListener('click', ()=>{
+      state.options[state.activeOpt].targetShade = s.key;
+      buildShadeRow();
+      renderSimulation(true);
+    });
+    row.appendChild(chip);
+  });
+}
+
+function buildProsthSelect(){
+  const sel = document.getElementById('prosthTypeSelect');
+  sel.innerHTML = PROSTH_ORDER.map(k=>`<option value="${k}">${PROSTH_TYPES[k].label}</option>`).join('');
+  sel.value = state.options[state.activeOpt].prosthType;
+  updateProsthDesc();
+}
+function updateProsthDesc(){
+  const t = PROSTH_TYPES[state.options[state.activeOpt].prosthType];
+  document.getElementById('prosthDescBox').textContent = t.desc;
+}
+document.getElementById('prosthTypeSelect').addEventListener('change', e=>{
+  state.options[state.activeOpt].prosthType = e.target.value;
+  updateProsthDesc();
+  buildTabs();
+  renderSimulation();
+});
+
+function loadOptionIntoForm(key){
+  const o = state.options[key];
+  document.getElementById('optLabel').value = o.label;
+  document.getElementById('optSolution').value = o.solution;
+  document.getElementById('optAdv').value = o.adv;
+  document.getElementById('optLimits').value = o.limits;
+  document.getElementById('optSessions').value = o.sessions;
+  document.getElementById('optCost').value = o.cost;
+  buildShadeRow();
+  buildProsthSelect();
+  updateLiveSummary();
+}
+function saveFormIntoOption(key){
+  const o = state.options[key];
+  o.label = document.getElementById('optLabel').value;
+  o.solution = document.getElementById('optSolution').value;
+  o.adv = document.getElementById('optAdv').value;
+  o.limits = document.getElementById('optLimits').value;
+  o.sessions = document.getElementById('optSessions').value;
+  o.cost = document.getElementById('optCost').value;
+}
+['optLabel','optSolution','optAdv','optLimits','optSessions','optCost'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', ()=>{
+    saveFormIntoOption(state.activeOpt);
+    updateLiveSummary();
+    buildTabs();
+  });
+});
+function updateLiveSummary(){
+  const o = state.options[state.activeOpt];
+  document.getElementById('optSummaryLive').innerHTML =
+    '<b>'+o.label+'</b>'+o.solution+'<br>Matériau : '+PROSTH_TYPES[o.prosthType].short+' · Séances : '+o.sessions+' · Coût indicatif : '+o.cost+' XAF';
+}
+
+// ---------- Before/after render ----------
+const baCanvas = document.getElementById('baCanvas');
+const baAfter = document.getElementById('baAfter');
+const baWrap = document.getElementById('baWrap');
+const baRange = document.getElementById('baRange');
+const baSliderLine = document.getElementById('baSliderLine');
+
+// ---- Color science: sRGB <-> CIE LAB (D65), used so we shift *shade*
+// (lightness + yellow-blue) rather than flatten brightness/contrast.
+// Shifting in LAB preserves each pixel's own texture, highlights and
+// shadow between teeth — that's what keeps it from looking painted-on. ----
+function srgbToLinear(c){ c/=255; return c<=0.04045 ? c/12.92 : Math.pow((c+0.055)/1.055,2.4); }
+function linearToSrgb(c){ c = c<=0.0031308 ? c*12.92 : 1.055*Math.pow(c,1/2.4)-0.055; return Math.min(255,Math.max(0,c*255)); }
+function rgbToLab(r,g,b){
+  const rl=srgbToLinear(r)*100, gl=srgbToLinear(g)*100, bl=srgbToLinear(b)*100;
+  const x=(rl*0.4124+gl*0.3576+bl*0.1805)/95.047;
+  const y=(rl*0.2126+gl*0.7152+bl*0.0722)/100.0;
+  const z=(rl*0.0193+gl*0.1192+bl*0.9505)/108.883;
+  const fx = x>0.008856 ? Math.cbrt(x) : (7.787*x+16/116);
+  const fy = y>0.008856 ? Math.cbrt(y) : (7.787*y+16/116);
+  const fz = z>0.008856 ? Math.cbrt(z) : (7.787*z+16/116);
+  return [116*fy-16, 500*(fx-fy), 200*(fy-fz)];
+}
+function labToRgb(L,A,B){
+  const fy=(L+16)/116, fx=A/500+fy, fz=fy-B/200;
+  const fx3=fx*fx*fx, fy3=fy*fy*fy, fz3=fz*fz*fz;
+  const x=(fx3>0.008856 ? fx3 : (fx-16/116)/7.787)*95.047;
+  const y=(fy3>0.008856 ? fy3 : (fy-16/116)/7.787)*100.0;
+  const z=(fz3>0.008856 ? fz3 : (fz-16/116)/7.787)*108.883;
+  const xl=x/100, yl=y/100, zl=z/100;
+  const rl= xl*3.2406+yl*-1.5372+zl*-0.4986;
+  const gl= xl*-0.9689+yl*1.8758+zl*0.0415;
+  const bl= xl*0.0557+yl*-0.2040+zl*1.0570;
+  return [linearToSrgb(rl), linearToSrgb(gl), linearToSrgb(bl)];
+}
+function rgbToHsl(r,g,b){
+  r/=255; g/=255; b/=255;
+  const max=Math.max(r,g,b), min=Math.min(r,g,b);
+  let h=0; const l=(max+min)/2; const d=max-min;
+  const s = d===0 ? 0 : (l>0.5 ? d/(2-max-min) : d/(max+min));
+  if(d!==0){
+    switch(max){
+      case r: h=((g-b)/d + (g<b?6:0)); break;
+      case g: h=(b-r)/d+2; break;
+      default: h=(r-g)/d+4;
+    }
+    h*=60;
+  }
+  return [h,s,l];
+}
+function smoothstep(e0,e1,x){ const t=Math.min(1,Math.max(0,(x-e0)/(e1-e0))); return t*t*(3-2*t); }
+
+// How "tooth-like" a pixel's color is (0-1) — light, low-saturation,
+// and not in the reddish hue band that lips/gums live in. This is what
+// lets us mask just the teeth inside the box instead of tinting the
+// whole mouth (which is what made the old version look flat/fake).
+function toothLikeness(r,g,b){
+  const [h,s,l] = rgbToHsl(r,g,b);
+  // Real tooth color, even healthy/light teeth, commonly sits around
+  // s=0.30-0.55 due to natural warmth — the original 0.15-0.45 band was
+  // tuned for near-desaturated white and zeroed out real teeth. Widened
+  // and verified against actual sampled tooth-color pixels.
+  const lightScore = smoothstep(0.28, 0.66, l);
+  const satScore = 1 - smoothstep(0.32, 0.72, s);
+  const hueDist = Math.min(Math.abs(h-0), Math.abs(h-360));
+  const hueScore = smoothstep(6, 35, hueDist);
+  return lightScore * satScore * hueScore;
+}
+
+function boxBlur(src, w, h, radius){
+  const tmp = new Float32Array(src.length);
+  const out = new Float32Array(src.length);
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      let acc=0, count=0;
+      for(let k=-radius;k<=radius;k++){
+        const xx=x+k; if(xx<0||xx>=w) continue;
+        acc+=src[y*w+xx]; count++;
+      }
+      tmp[y*w+x]=acc/count;
+    }
+  }
+  for(let x=0;x<w;x++){
+    for(let y=0;y<h;y++){
+      let acc=0, count=0;
+      for(let k=-radius;k<=radius;k++){
+        const yy=y+k; if(yy<0||yy>=h) continue;
+        acc+=tmp[yy*w+x]; count++;
+      }
+      out[y*w+x]=acc/count;
+    }
+  }
+  return out;
+}
+
+function updateEstimateLine(avgL){
+  let label;
+  if(avgL>=76) label='claire — proche A1 / BL';
+  else if(avgL>=68) label='proche A2';
+  else if(avgL>=58) label='proche A3';
+  else label='plus soutenue — proche A3.5 / A4';
+  document.getElementById('estimateLine').innerHTML =
+    'Teinte actuelle estimée (indicative) : <b>'+label+'</b>';
+}
+
+function renderSimulation(){
+  if(!state.imgEl) return;
+  const badge = document.getElementById('analyzingBadge');
+  badge.classList.add('show');
+  // let the badge paint before the pixel loop runs (also genuinely useful
+  // if the mask/box is large — this isn't a fake delay, it's real work)
+  requestAnimationFrame(()=>{
+    doRenderSimulation();
+    setTimeout(()=>badge.classList.remove('show'), 180);
+  });
+}
+
+function doRenderSimulation(){
+  const img = state.imgEl;
+  const w = state.natW, h = state.natH;
+  baCanvas.width = w; baCanvas.height = h;
+  const ctx = baCanvas.getContext('2d');
+  ctx.clearRect(0,0,w,h);
+  ctx.drawImage(img,0,0,w,h);
+
+  // sample a slightly padded region around the dentist's box for context,
+  // but the box itself still defines where the effect is centered
+  const padX = state.zone.w*w*0.10, padY = state.zone.h*h*0.10;
+  const bx = Math.max(0, Math.round(state.zone.x*w - padX));
+  const by = Math.max(0, Math.round(state.zone.y*h - padY));
+  const bw = Math.min(w-bx, Math.round(state.zone.w*w + padX*2));
+  const bh = Math.min(h-by, Math.round(state.zone.h*h + padY*2));
+  if(bw<4||bh<4) return;
+
+  const boxData = ctx.getImageData(bx,by,bw,bh);
+  const px = boxData.data;
+  const n = bw*bh;
+  const rawMask = new Float32Array(n);
+
+  for(let i=0;i<n;i++){
+    const idx=i*4;
+    let m = toothLikeness(px[idx],px[idx+1],px[idx+2]);
+    // soft falloff near the sampled region's edges — guarantees no hard
+    // rectangle is ever visible, even where the color mask alone wouldn't
+    // fully separate teeth from surrounding lip/skin
+    const xi = i % bw, yi = (i/bw)|0;
+    const edgeX = Math.min(xi, bw-1-xi) / Math.max(1, bw*0.16);
+    const edgeY = Math.min(yi, bh-1-yi) / Math.max(1, bh*0.16);
+    m *= smoothstep(0,1, Math.min(edgeX, edgeY));
+    rawMask[i] = m;
+  }
+
+  const radius = Math.max(1, Math.round(Math.min(bw,bh)*0.03));
+  const mask = boxBlur(rawMask, bw, bh, radius);
+
+  // estimate the patient's current shade from masked (teeth-only) pixels
+  let sumL=0, sumW=0;
+  for(let i=0;i<n;i++){
+    if(mask[i] < 0.15) continue;
+    const idx=i*4;
+    const [L] = rgbToLab(px[idx],px[idx+1],px[idx+2]);
+    sumL += L*mask[i]; sumW += mask[i];
+  }
+  updateEstimateLine(sumW>0 ? sumL/sumW : 62);
+
+  // shift shade in LAB, weighted by mask — each pixel keeps its own
+  // relative texture/shadow, only the underlying shade moves
+  const target = swatchByKey(state.options[state.activeOpt].targetShade);
+  for(let i=0;i<n;i++){
+    // sqrt-ish boost: pushes medium-confidence tooth pixels closer to full
+    // effect instead of the raw mask fading them out too much (0 and 1
+    // stay anchored, only the middle range gets pulled up)
+    const wgt = Math.pow(mask[i], 0.55);
+    if(wgt < 0.025) continue;
+    const idx=i*4;
+    const [L,A,B] = rgbToLab(px[idx],px[idx+1],px[idx+2]);
+    const [nr,ng,nb] = labToRgb(L + target.dL*wgt, A + target.da*wgt, B + target.db*wgt);
+    px[idx]=nr; px[idx+1]=ng; px[idx+2]=nb;
+  }
+
+  ctx.putImageData(boxData, bx, by);
+
+  // Position-accurate gap fill — this is the actual link between the
+  // Kennedy diagnostic (which knows exactly which teeth are missing) and
+  // the photo: each detected edentulous space gets a stylized patch drawn
+  // at its approximate real position, styled per the selected material.
+  drawGapFills(ctx, bx, by, bw, bh);
+  drawDiastemaFills(ctx, bx, by, bw, bh);
+  updateGapFillCaption();
+
+  const stageWidth = baWrap.clientWidth;
+  baAfter.style.setProperty('--fixw', stageWidth+'px');
+  baCanvas.style.width = stageWidth+'px';
+  baCanvas.style.height = 'auto';
+  applyBaSlider();
+}
+
+function roundRectPath(ctx,x,y,w,h,r){
+  r = Math.min(r, w/2, h/2);
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+function hexToRgba(hex, alpha){
+  const h = hex.replace('#','');
+  const r = parseInt(h.substring(0,2),16), g = parseInt(h.substring(2,4),16), b = parseInt(h.substring(4,6),16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+// Approximate mapping: the 16-tooth chart index (0=3rd molar right ... 15=3rd
+// molar left) is distributed linearly across the detected mouth width. This
+// is a stylized approximation, not per-tooth anatomical measurement — labeled
+// as such in the UI — but it's what makes the fill land roughly where the
+// chart says teeth are actually missing, instead of a generic whole-zone tint.
+function drawArchGaps(ctx, bx, by, bw, bh, yFrac0, yFrac1, spaces, visual, shadeHex){
+  spaces.forEach(sp=>{
+    const x0 = bx + bw*(sp.start/16);
+    const x1 = bx + bw*((sp.end+1)/16);
+    const y0 = by + bh*yFrac0;
+    const y1 = by + bh*yFrac1;
+    const w = x1-x0, h = y1-y0;
+    const r = Math.min(h*0.3, w*0.18, 8);
+    ctx.beginPath();
+    roundRectPath(ctx, x0+w*0.08, y0+h*0.10, w*0.84, h*0.80, r);
+    if(visual==='fixe'){
+      ctx.fillStyle = hexToRgba(shadeHex, 0.88); // matches natural tooth shade
+    } else if(visual==='resine'){
+      ctx.fillStyle = 'rgba(232,196,190,0.78)'; // visible gum-pink acrylic
+    } else if(visual==='metallique'){
+      ctx.fillStyle = 'rgba(202,206,212,0.62)'; // light chrome-cobalt
+    } else {
+      ctx.fillStyle = 'rgba(214,158,152,0.22)'; // valplast/silicone: near-invisible
+    }
+    ctx.fill();
+    if(visual==='resine' || visual==='metallique'){
+      ctx.lineWidth = Math.max(1, h*0.06);
+      ctx.strokeStyle = visual==='metallique' ? 'rgba(150,155,163,0.85)' : 'rgba(190,138,130,0.55)';
+      ctx.stroke();
+    }
+  });
+}
+
+function drawGapFills(ctx, bx, by, bw, bh){
+  const opt = state.options[state.activeOpt];
+  const visual = PROSTH_TYPES[opt.prosthType].visual;
+  const shadeHex = swatchByKey(opt.targetShade).hex;
+  const maxRes = classifyArch(MAX_TEETH, state.dental.max);
+  const mandRes = classifyArch(MAND_TEETH, state.dental.mand);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(bx, by, bw, bh);
+  ctx.clip();
+  drawArchGaps(ctx, bx, by, bw, bh, 0.02, 0.50, maxRes.spaces, visual, shadeHex);
+  drawArchGaps(ctx, bx, by, bw, bh, 0.50, 0.98, mandRes.spaces, visual, shadeHex);
+  ctx.restore();
+}
+
+// Diastema closure — a different kind of "space" than a missing tooth: both
+// neighboring teeth are present, so the fix is a thin tooth-colored closure
+// (composite bonding / ortho movement result), not a prosthesis material,
+// always rendered in the natural shade regardless of the selected tier.
+function drawArchDiastema(ctx, bx, by, bw, bh, yFrac0, yFrac1, diastemaArr, shadeHex){
+  diastemaArr.forEach((on, idx)=>{
+    if(!on) return;
+    const xCenter = bx + bw*((idx+1)/16);
+    const w = Math.max(2, bw*0.045);
+    const y0 = by + bh*yFrac0, y1 = by + bh*yFrac1;
+    const h = y1-y0;
+    ctx.beginPath();
+    roundRectPath(ctx, xCenter-w/2, y0+h*0.15, w, h*0.7, Math.min(w*0.4,4));
+    ctx.fillStyle = hexToRgba(shadeHex, 0.92);
+    ctx.fill();
+  });
+}
+function drawDiastemaFills(ctx, bx, by, bw, bh){
+  const shadeHex = swatchByKey(state.options[state.activeOpt].targetShade).hex;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(bx, by, bw, bh);
+  ctx.clip();
+  drawArchDiastema(ctx, bx, by, bw, bh, 0.02, 0.50, state.dental.maxDiastema, shadeHex);
+  drawArchDiastema(ctx, bx, by, bw, bh, 0.50, 0.98, state.dental.mandDiastema, shadeHex);
+  ctx.restore();
+}
+
+function updateGapFillCaption(){
+  const maxRes = classifyArch(MAX_TEETH, state.dental.max);
+  const mandRes = classifyArch(MAND_TEETH, state.dental.mand);
+  const totalGaps = maxRes.spaces.length + mandRes.spaces.length;
+  const totalDiastema = state.dental.maxDiastema.filter(Boolean).length + state.dental.mandDiastema.filter(Boolean).length;
+  const opt = state.options[state.activeOpt];
+  const matLabel = PROSTH_TYPES[opt.prosthType].label;
+  const el = document.getElementById('gapFillCaption');
+  const parts = [];
+  if(totalGaps>0) parts.push(`${totalGaps} espace(s) édenté(s) comblé(s) selon le matériau sélectionné — ${matLabel}`);
+  if(totalDiastema>0) parts.push(`${totalDiastema} diastème(s) fermé(s) (teinte naturelle)`);
+  if(parts.length===0){
+    el.textContent = 'Aucune dent manquante ni diastème enregistrés à l\'étape Diagnostic — retournez-y pour les marquer et voir le résultat simulé ici.';
+  } else {
+    el.textContent = `Aperçu stylisé (non anatomique) : ${parts.join(' · ')}.`;
+  }
+}
+
+
+
+function applyBaSlider(){
+  const pct = baRange.value;
+  baAfter.style.width = pct+'%';
+  baSliderLine.style.left = pct+'%';
+}
+baRange.addEventListener('input', applyBaSlider);
+window.addEventListener('resize', ()=>{ if(state.imgEl) renderSimulation(); });
+
+document.getElementById('toStep5').addEventListener('click', ()=>{
+  saveFormIntoOption(state.activeOpt);
+  buildReport();
+});
+document.getElementById('backTo4').addEventListener('click', ()=>{
+  document.getElementById('reportView').style.display='none';
+  document.getElementById('builderView').style.display='';
+  showStep(4);
+});
+
+// ---------- Report ----------
+function buildReport(){
+  document.getElementById('builderView').style.display='none';
+  document.getElementById('reportView').style.display='block';
+
+  document.getElementById('reportDate').textContent = new Date().toLocaleDateString('fr-FR', {year:'numeric',month:'long',day:'numeric'});
+
+  document.getElementById('repPhotoBefore').src = document.getElementById('basePhoto').src;
+  const repAfter = document.getElementById('repPhotoAfter');
+  repAfter.width = baCanvas.width;
+  repAfter.height = baCanvas.height;
+  repAfter.getContext('2d').drawImage(baCanvas,0,0);
+  document.getElementById('repAfterCaption').textContent = 'Simulation — ' + state.options[state.activeOpt].label;
+
+  const tbody = document.getElementById('optTableBody');
+  tbody.innerHTML = '';
+  Object.keys(state.options).forEach(key=>{
+    const o = state.options[key];
+    const tr = document.createElement('tr');
+    if(key===state.activeOpt) tr.className='selected-row';
+    tr.innerHTML = `<td>${o.label}${key===state.activeOpt ? ' ✓ retenue':''}</td><td>${o.solution}</td><td>${PROSTH_TYPES[o.prosthType].short}</td><td>${o.sessions}</td><td>${o.cost} XAF</td>`;
+    tbody.appendChild(tr);
+  });
+
+  // Pull the Kennedy classification into the diagnosis text (only if the
+  // practitioner hasn't already typed something into that field themselves).
+  const diagField = document.getElementById('diagText');
+  if(!diagField.dataset.userEdited){
+    const maxRes = classifyArch(MAX_TEETH, state.dental.max);
+    const mandRes = classifyArch(MAND_TEETH, state.dental.mand);
+    const maxClass = state.dental.maxOverride || maxRes.className;
+    const mandClass = state.dental.mandOverride || mandRes.className;
+    const notes = document.getElementById('diagNotesInput').value.trim();
+    let txt = `Maxillaire : ${maxClass}\nMandibule : ${mandClass}`;
+    const diastemaLabel = (arr, teethList) => arr
+      .map((on,i)=> on ? `${teethList[i]}-${teethList[i+1]}` : null)
+      .filter(Boolean).join(', ');
+    const maxDia = diastemaLabel(state.dental.maxDiastema, MAX_TEETH);
+    const mandDia = diastemaLabel(state.dental.mandDiastema, MAND_TEETH);
+    if(maxDia) txt += `\nDiastème(s) maxillaire : ${maxDia}`;
+    if(mandDia) txt += `\nDiastème(s) mandibulaire : ${mandDia}`;
+    if(notes) txt += `\n\n${notes}`;
+    diagField.value = txt;
+  }
+}
+document.getElementById('diagText').addEventListener('input', e=>{ e.target.dataset.userEdited = '1'; });
+
+// ================= 3D tooth-arch mockup (beta) =================
+// This is a genuine 3D model, not a warped photo: individual tooth-shaped
+// objects arranged along an upper/lower arch curve, positioned from the
+// same Kennedy diagnostic data driving the rest of the app, colored per the
+// selected material/shade. A real patient-specific anatomical reconstruction
+// needs actual 3D input (intraoral scanner / CBCT) -- that's a hardware
+// dependency, not something derivable from a single photo, so this is a
+// schematic mockup of the solution shape, not a reconstruction of this
+// patient's exact teeth. Reuses Three.js (open, proven) for rendering.
+let threeState = null;
+
+document.getElementById('open3dBtn').addEventListener('click', open3DPreview);
+document.getElementById('close3dBtn').addEventListener('click', close3DPreview);
+
+async function open3DPreview(){
+  document.getElementById('modal3d').style.display = 'flex';
+  const statusEl = document.getElementById('modal3dStatus');
+  const body = document.getElementById('modal3dBody');
+  statusEl.style.display = '';
+  statusEl.textContent = 'Chargement du moteur 3D…';
+
+  // Guarantee the browser has actually laid out and painted the now-visible
+  // modal before we read its size, so the renderer is never built at 0x0.
+  await new Promise(r => requestAnimationFrame(()=>requestAnimationFrame(r)));
+
+  let THREE;
+  try{
+    THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+  }catch(e){
+    statusEl.textContent = "Le moteur 3D n'a pas pu se charger (connexion internet requise pour cette fonctionnalité).";
+    return;
+  }
+
+  try{
+    build3DScene(THREE, body, statusEl);
+  }catch(e){
+    console.warn('ProsthoSmile Sim: 3D mockup failed.', e);
+    statusEl.style.display='';
+    statusEl.textContent = "Aperçu 3D indisponible sur cet appareil.";
+  }
+}
+
+function close3DPreview(){
+  document.getElementById('modal3d').style.display = 'none';
+  if(threeState){
+    if(threeState.rafId) cancelAnimationFrame(threeState.rafId);
+    if(threeState.renderer){
+      threeState.renderer.dispose();
+      const el = threeState.renderer.domElement;
+      if(el && el.parentNode) el.parentNode.removeChild(el);
+    }
+    threeState = null;
+  }
+}
+
+function build3DScene(THREE, container, statusEl){
+  statusEl.style.display = 'none';
+  container.querySelectorAll('canvas').forEach(c=>c.remove());
+
+  const opt = state.options[state.activeOpt];
+  const visual = PROSTH_TYPES[opt.prosthType].visual;
+  const shadeHex = swatchByKey(opt.targetShade).hex;
+
+  const maxRes = classifyArch(MAX_TEETH, state.dental.max);
+  const mandRes = classifyArch(MAND_TEETH, state.dental.mand);
+  const maxGapSet = new Set();
+  maxRes.spaces.forEach(sp=>{ for(let i=sp.start;i<=sp.end;i++) maxGapSet.add(i); });
+  const mandGapSet = new Set();
+  mandRes.spaces.forEach(sp=>{ for(let i=sp.start;i<=sp.end;i++) mandGapSet.add(i); });
+  const hasAnyGap = maxGapSet.size>0 || mandGapSet.size>0;
+
+  function fillColorHex(){
+    if(visual==='resine') return '#E8C4BE';
+    if(visual==='metallique') return '#CACED4';
+    if(visual==='fixe') return shadeHex;
+    return '#E7CCC4'; // valplast/silicone: soft, still visible as a filled tooth
+  }
+
+  const scene = new THREE.Scene();
+  scene.add(new THREE.AmbientLight(0xffffff, 1.0));
+  const dir = new THREE.DirectionalLight(0xffffff, 0.7);
+  dir.position.set(0.5, 1, 1.5);
+  scene.add(dir);
+  const dir2 = new THREE.DirectionalLight(0xffffff, 0.32);
+  dir2.position.set(-0.5, -0.3, 1);
+  scene.add(dir2);
+
+  // subtle gum backing arch so a missing-tooth gap reads as gum, not void
+  function addGumStrip(group, yOffset){
+    const curve = new THREE.EllipseCurve(0,0, 0.62,0.30, Math.PI*0.18, Math.PI*0.82, false, 0);
+    const pts = curve.getPoints(40).map(p=>new THREE.Vector3(p.x, yOffset-0.075, -p.y*0 + p.y*0.001));
+    // simpler: a flat curved ribbon approximated by a thin box strip per segment is overkill;
+    // use a single wide, gently curved plane instead.
+  }
+  const gumGeo = new THREE.CylinderGeometry(0.66, 0.66, 0.05, 32, 1, true, Math.PI*0.12, Math.PI*0.76);
+  const gumMatUpper = new THREE.MeshStandardMaterial({ color:0xE39485, side:THREE.DoubleSide, roughness:0.9 });
+  const gumUpper = new THREE.Mesh(gumGeo, gumMatUpper);
+  gumUpper.rotation.z = Math.PI/2;
+  gumUpper.position.set(0, 0.08, -0.05);
+  scene.add(gumUpper);
+  const gumLower = gumUpper.clone();
+  gumLower.material = gumMatUpper.clone();
+  gumLower.position.set(0, -0.08, -0.05);
+  scene.add(gumLower);
+
+  const group = new THREE.Group();
+  scene.add(group);
+
+  function buildArch(teethList, gapSet, diastemaArr, yOffset, filled){
+    const n = teethList.length;
+    let cumGap = 0;
+    const gapExtra = 0.02;
+    for(let i=0;i<n;i++){
+      if(i>0 && !filled && diastemaArr[i-1]) cumGap += gapExtra; // visible open space, "avant" only
+      const t = i/(n-1);
+      const side = t<0.5 ? -1 : 1;
+      const x = (t-0.5)*1.2 + side*cumGap;
+      const archZ = Math.cos((t-0.5)*Math.PI) * 0.24 - 0.05;
+      const isGap = gapSet.has(i);
+      const showTooth = !isGap || filled;
+      if(!showTooth) continue;
+      const wScale = 0.85 + Math.abs(t-0.5)*0.6;
+      const geo = new THREE.BoxGeometry(0.072*wScale, 0.115, 0.058);
+      // slightly rounded look without a bevel dependency: scale corners via a second thin box is overkill -- box reads fine at this size
+      const colorHex = isGap ? fillColorHex() : shadeHex;
+      const isMetal = isGap && visual==='metallique';
+      const mat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(colorHex),
+        roughness: isMetal ? 0.3 : 0.55,
+        metalness: isMetal ? 0.65 : 0.04
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, yOffset, archZ);
+      mesh.rotation.y = -(t-0.5) * 0.9; // fan the teeth slightly along the arch curve
+      group.add(mesh);
+    }
+  }
+
+  function render(filled){
+    while(group.children.length) group.remove(group.children[0]);
+    buildArch(MAX_TEETH, maxGapSet, state.dental.maxDiastema, 0.075, filled);
+    buildArch(MAND_TEETH, mandGapSet, state.dental.mandDiastema, -0.075, filled);
+  }
+  render(true);
+
+  const viewW = container.clientWidth > 10 ? container.clientWidth : 480;
+  const viewH = container.clientHeight > 10 ? container.clientHeight : 380;
+  const camera = new THREE.PerspectiveCamera(30, viewW/viewH, 0.01, 10);
+  camera.position.set(0, 0, 1.35);
+
+  const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+  renderer.setSize(viewW, viewH);
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio||1));
+  container.appendChild(renderer.domElement);
+
+  let rotY=0.25, rotX=0.05, dragging=false, lastX=0, lastY=0;
+  renderer.domElement.addEventListener('pointerdown', e=>{ dragging=true; lastX=e.clientX; lastY=e.clientY; });
+  window.addEventListener('pointerup', ()=>{ dragging=false; });
+  window.addEventListener('pointermove', e=>{
+    if(!dragging) return;
+    rotY += (e.clientX-lastX)*0.01;
+    rotX = Math.max(-0.5, Math.min(0.5, rotX + (e.clientY-lastY)*0.01));
+    lastX=e.clientX; lastY=e.clientY;
+  });
+
+  const toggle = document.getElementById('modal3dToggle');
+  toggle.style.display = hasAnyGap ? 'flex' : 'none';
+  const btnBefore = document.getElementById('modal3dBefore');
+  const btnAfter = document.getElementById('modal3dAfter');
+  function setMode(filled){
+    render(filled);
+    btnAfter.classList.toggle('active', filled);
+    btnBefore.classList.toggle('active', !filled);
+  }
+  btnBefore.onclick = ()=>setMode(false);
+  btnAfter.onclick = ()=>setMode(true);
+  setMode(true);
+
+  // Real scan import: once a real intraoral scan exists, this replaces the
+  // generic schematic mockup with the patient's actual geometry — same
+  // scene/camera/rotation, just real data instead of approximated shapes.
+  // Approximate gum-vs-tooth coloring for scans with no real color data
+  // (plain STL always lacks color; some OBJ exports too). Teeth have more
+  // surface detail (cusps, grooves, edges) than the smooth gum ridge — this
+  // measures how far each point sits from a locally-averaged (smoothed)
+  // version of the surface as a proxy for that detail, then colors low-detail
+  // points gum-pink and high-detail points tooth-ivory. It's a geometric
+  // estimate for visualization, not a clinically validated segmentation.
+  function applyGumToothHeuristic(geometry){
+    const posAttr = geometry.attributes.position;
+    const index = geometry.index;
+    const vCount = posAttr.count;
+    if(!index || vCount === 0) return;
+
+    // build a real adjacency list once (not just a running sum), so we can
+    // smooth the detail signal over several passes afterward
+    const neighborSets = new Array(vCount);
+    for(let v=0; v<vCount; v++) neighborSets[v] = [];
+    const idx = index.array;
+    function addEdge(a,b){
+      neighborSets[a].push(b);
+      neighborSets[b].push(a);
+    }
+    for(let f=0; f<idx.length; f+=3){
+      const a=idx[f], b=idx[f+1], c=idx[f+2];
+      addEdge(a,b); addEdge(b,c); addEdge(c,a);
+    }
+
+    // Smoothing here is a diffusion process: each pass spreads a signal by
+    // roughly one edge-length, so the real-world radius it reaches after N
+    // passes scales with sqrt(N) * averageEdgeLength. A FIXED pass count
+    // therefore smooths different scans by different real-world distances —
+    // it was tuned against one real scan (~0.31mm average triangle edge) and
+    // visibly under-smooths a denser scan (e.g. a 3Shape export at ~0.21mm
+    // edges leaves speckle instead of clean regions, exactly what showed up
+    // on a denser open-dataset test file). Fix: measure this mesh's own
+    // average edge length and scale the pass counts so every scan gets
+    // smoothed by the same real-world radius regardless of mesh density.
+    let edgeSum = 0, edgeCount = 0;
+    const edgeSampleStep = Math.max(1, Math.floor(vCount / 4000)); // ~4000 samples is plenty for a stable average
+    for(let v=0; v<vCount; v+=edgeSampleStep){
+      const nbrs = neighborSets[v];
+      if(nbrs.length===0) continue;
+      const n0 = nbrs[0];
+      const dx=posAttr.getX(v)-posAttr.getX(n0), dy=posAttr.getY(v)-posAttr.getY(n0), dz=posAttr.getZ(v)-posAttr.getZ(n0);
+      edgeSum += Math.sqrt(dx*dx+dy*dy+dz*dz);
+      edgeCount++;
+    }
+    const avgEdgeLength = edgeCount>0 ? (edgeSum/edgeCount) : 0.3;
+    const REFERENCE_EDGE = 0.307; // the maxilla.stl this was originally tuned and verified against
+    const densityScale = Math.pow(REFERENCE_EDGE / Math.max(avgEdgeLength, 0.01), 2);
+
+    // initial per-point "detail" signal: distance from each point to the
+    // average position of its direct neighbors (raw signal is noisy —
+    // scan surface irregularities create speckle here, that's the bug the
+    // first version had: real teeth/gum regions are much smoother and
+    // larger-scale than this raw per-point signal shows)
+    let signal = new Float32Array(vCount);
+    for(let v=0; v<vCount; v++){
+      const nbrs = neighborSets[v];
+      if(nbrs.length===0){ signal[v]=0; continue; }
+      let sx=0,sy=0,sz=0;
+      for(const n of nbrs){ sx+=posAttr.getX(n); sy+=posAttr.getY(n); sz+=posAttr.getZ(n); }
+      sx/=nbrs.length; sy/=nbrs.length; sz/=nbrs.length;
+      const dx=posAttr.getX(v)-sx, dy=posAttr.getY(v)-sy, dz=posAttr.getZ(v)-sz;
+      signal[v] = Math.sqrt(dx*dx+dy*dy+dz*dz);
+    }
+
+    // smooth the SCALAR signal itself over several passes — this is what
+    // consolidates noisy per-point spikes into the larger coherent regions
+    // that actually correspond to "this whole cusp" or "this whole gum
+    // ridge", instead of salt-and-pepper speckle across the surface
+    const SMOOTH_PASSES = Math.round(Math.min(60, Math.max(4, 12 * densityScale)));
+    for(let pass=0; pass<SMOOTH_PASSES; pass++){
+      const next = new Float32Array(vCount);
+      for(let v=0; v<vCount; v++){
+        const nbrs = neighborSets[v];
+        if(nbrs.length===0){ next[v]=signal[v]; continue; }
+        let s = signal[v]; // include self so smoothing doesn't over-flatten
+        for(const n of nbrs) s += signal[n];
+        next[v] = s/(nbrs.length+1);
+      }
+      signal = next;
+    }
+
+    // percentile-based normalization (robust to remaining outlier points)
+    const sorted = Float32Array.from(signal).sort();
+    const p15 = sorted[Math.floor(sorted.length*0.15)];
+    const p85 = sorted[Math.floor(sorted.length*0.85)] || (p15+1e-9);
+    const range = Math.max(1e-9, p85-p15);
+
+    // Separate signal for tooth-to-tooth demarcation: the broad gum/tooth
+    // signal above only tells "this region is tooth-like", it never finds
+    // the actual boundary BETWEEN two adjacent teeth — that's a different
+    // geometric feature (a narrow concave crease running from the biting
+    // edge down to the gumline, called the interproximal groove) and needs
+    // its own detection, not just a finer version of the same measurement.
+    //
+    // Signed curvature approximation: for each vertex, compare where its
+    // neighbors sit relative to the vertex's own outward normal. If the
+    // neighbor-average sits further OUT along the normal than the vertex
+    // itself, the vertex sits in a concave dip — exactly what an
+    // interdental groove or gumline crease is. If neighbors sit further IN,
+    // the vertex is on a convex bump (a cusp tip) instead.
+    const normalAttr = geometry.attributes.normal;
+    let concavity = new Float32Array(vCount);
+    if(normalAttr){
+      for(let v=0; v<vCount; v++){
+        const nbrs = neighborSets[v];
+        if(nbrs.length===0) continue;
+        let sx=0,sy=0,sz=0;
+        for(const n of nbrs){ sx+=posAttr.getX(n); sy+=posAttr.getY(n); sz+=posAttr.getZ(n); }
+        sx/=nbrs.length; sy/=nbrs.length; sz/=nbrs.length;
+        const lx=sx-posAttr.getX(v), ly=sy-posAttr.getY(v), lz=sz-posAttr.getZ(v);
+        concavity[v] = lx*normalAttr.getX(v) + ly*normalAttr.getY(v) + lz*normalAttr.getZ(v);
+      }
+      // light smoothing only — grooves are already a fine, thin feature;
+      // over-smoothing this signal would erase the very lines we want
+      const CREASE_PASSES = Math.round(Math.min(15, Math.max(1, 3 * densityScale)));
+      for(let pass=0; pass<CREASE_PASSES; pass++){
+        const next = new Float32Array(vCount);
+        for(let v=0; v<vCount; v++){
+          const nbrs = neighborSets[v];
+          if(nbrs.length===0){ next[v]=concavity[v]; continue; }
+          let s = concavity[v];
+          for(const n of nbrs) s += concavity[n];
+          next[v] = s/(nbrs.length+1);
+        }
+        concavity = next;
+      }
+    }
+    const concSorted = Float32Array.from(concavity).sort();
+    // only the sharpest concave ridge of points becomes a visible crease line —
+    // this keeps it to actual grooves/gumline, not a general darkening
+    const creaseThreshold = concSorted[Math.floor(concSorted.length*0.93)];
+    const creaseRange = Math.max(1e-9, concSorted[concSorted.length-1]-creaseThreshold);
+
+    const colors = new Float32Array(vCount*3);
+    const gum = new THREE.Color(0xD98E7E);
+    const tooth = new THREE.Color(0xF3EEE2);
+    const crease = new THREE.Color(0x8A5142); // darker line color for tooth boundaries/gumline
+    const tmp = new THREE.Color();
+    for(let v=0; v<vCount; v++){
+      let t = (signal[v]-p15)/range;
+      t = Math.max(0, Math.min(1, t));
+      t = t*t*(3-2*t); // smoothstep, pushes toward the extremes so regions read clearly
+      tmp.copy(gum).lerp(tooth, t);
+
+      let cw = (concavity[v]-creaseThreshold)/creaseRange;
+      cw = Math.max(0, Math.min(1, cw));
+      if(cw>0){ tmp.lerp(crease, cw*0.85); } // darken toward the crease color where a groove was found
+
+      colors[v*3]=tmp.r; colors[v*3+1]=tmp.g; colors[v*3+2]=tmp.b;
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  }
+
+  const scanInput = document.getElementById('scanFileInput');
+  const scanStatus = document.getElementById('scanImportStatus');
+  scanInput.value = '';
+  scanStatus.textContent = '';
+  scanInput.onchange = async (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const isObj = /\.obj$/i.test(file.name);
+    const isPly = /\.ply$/i.test(file.name);
+    scanStatus.textContent = 'Chargement du scan…';
+    try{
+      let loadedGeometries = [];
+      if(isObj){
+        const { OBJLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/OBJLoader.js');
+        const text = await file.text();
+        const obj = new OBJLoader().parse(text);
+        obj.traverse(child => { if(child.isMesh) loadedGeometries.push(child.geometry); });
+      } else if(isPly){
+        // PLY can carry real per-point color captured by the scanner itself
+        // (unlike STL, which is pure geometry, no color ever) — when present,
+        // this is the honest, correct source of gum/tooth color, no heuristic needed.
+        const { PLYLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/PLYLoader.js');
+        const buf = await file.arrayBuffer();
+        loadedGeometries.push(new PLYLoader().parse(buf));
+      } else {
+        const { STLLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/STLLoader.js');
+        const buf = await file.arrayBuffer();
+        loadedGeometries.push(new STLLoader().parse(buf));
+      }
+      if(!loadedGeometries.length) throw new Error('Aucune géométrie trouvée dans le fichier.');
+
+      // combined bounding box across every loaded piece, so multi-mesh OBJ
+      // files (common: separate upper/lower arch meshes) center correctly
+      const box = new THREE.Box3();
+      loadedGeometries.forEach(g=>{ g.computeBoundingBox(); box.union(g.boundingBox); });
+      const center = new THREE.Vector3(); box.getCenter(center);
+      const size = new THREE.Vector3(); box.getSize(size);
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+
+      while(group.children.length) group.remove(group.children[0]);
+      // the schematic mockup's gum-backing strips live directly on the scene
+      // (not inside `group`), so clearing group alone left them floating
+      // behind the imported scan — hide them now that real geometry is shown.
+      gumUpper.visible = false;
+      gumLower.visible = false;
+      let totalVerts = 0;
+      const scanMeshes = [];
+      let usedHeuristic = false;
+      const { mergeVertices } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js');
+      loadedGeometries.forEach(g0=>{
+        const hasRealColor = !!g0.attributes.color;
+        let g = g0;
+        let mat;
+        if(hasRealColor){
+          // real scanner-captured color — the honest, correct case. Many
+          // scanner exports (this PLY included) carry position + color but
+          // no per-vertex normal data. Without normals, the renderer falls
+          // back to flat per-triangle shading — every individual triangle
+          // facet catches the light separately, which reads as a rough,
+          // low-poly surface even though the underlying mesh and color data
+          // are both fine. Smooth normals fix this without touching geometry
+          // or color at all.
+          if(!g.attributes.normal) g.computeVertexNormals();
+          mat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.55, side:THREE.DoubleSide });
+        } else {
+          // no color in the file (plain STL, or an OBJ with no texture) —
+          // approximate gum vs. tooth using surface detail: teeth (cusps,
+          // grooves, edges) deviate more from a locally-smoothed surface
+          // than the smooth gum ridge does. This is a geometric estimate,
+          // not a clinically validated segmentation.
+          g = mergeVertices(g0, 1e-4);
+          g.computeVertexNormals();
+          applyGumToothHeuristic(g);
+          mat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.55, side:THREE.DoubleSide });
+          usedHeuristic = true;
+        }
+        g.translate(-center.x, -center.y, -center.z);
+        g.scale(1/maxDim, 1/maxDim, 1/maxDim);
+        const m = new THREE.Mesh(g, mat);
+        group.add(m);
+        scanMeshes.push(m);
+        totalVerts += g.attributes.position.count;
+      });
+
+      // Fix: auto-fit the camera to THIS object's actual size instead of the
+      // schematic mockup's fixed distance — a real scan's proportions differ
+      // and was getting cropped out of view at the old fixed camera position.
+      const fovRad = camera.fov * Math.PI/180;
+      const fitDist = (1.0/2) / Math.tan(fovRad/2) * 1.6; // 1.0 = normalized size after scaling above
+      camera.position.set(0, 0, Math.max(1.0, fitDist));
+      camera.updateProjectionMatrix();
+
+      // Real scan mode: repurpose the same Avant/Après toggle to show/hide
+      // treatment marks the dentist places directly on the real geometry —
+      // this is what actually connects "here is the real scan" to "here is
+      // what a treatment there would look like", which was missing before.
+      const treatmentGroup = new THREE.Group();
+      group.add(treatmentGroup);
+      toggle.style.display = 'flex';
+      let scanShowTreated = true;
+      function refreshScanMode(){
+        treatmentGroup.visible = scanShowTreated;
+        btnAfter.classList.toggle('active', scanShowTreated);
+        btnBefore.classList.toggle('active', !scanShowTreated);
+      }
+      btnBefore.onclick = ()=>{ scanShowTreated=false; refreshScanMode(); };
+      btnAfter.onclick = ()=>{ scanShowTreated=true; refreshScanMode(); };
+      refreshScanMode();
+
+      const raycaster = new THREE.Raycaster();
+      let downX=0, downY=0;
+      renderer.domElement.addEventListener('pointerdown', e=>{ downX=e.clientX; downY=e.clientY; });
+      renderer.domElement.addEventListener('pointerup', e=>{
+        // only treat as a "mark" tap if it wasn't a drag-to-rotate gesture
+        if(Math.hypot(e.clientX-downX, e.clientY-downY) > 6) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        const ndc = new THREE.Vector2(
+          ((e.clientX-rect.left)/rect.width)*2-1,
+          -((e.clientY-rect.top)/rect.height)*2+1
+        );
+        raycaster.setFromCamera(ndc, camera);
+        const hits = raycaster.intersectObjects(scanMeshes, false);
+        if(!hits.length) return;
+        const hit = hits[0];
+        const opt = state.options[state.activeOpt];
+        const visual = PROSTH_TYPES[opt.prosthType].visual;
+        const shadeHexNow = swatchByKey(opt.targetShade).hex;
+        const colorHex = visual==='fixe' ? shadeHexNow : fillColorHex();
+        const patchGeo = new THREE.SphereGeometry(0.035, 16, 12);
+        const isMetal = visual==='metallique';
+        const patchMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(colorHex),
+          roughness: isMetal ? 0.3 : 0.55,
+          metalness: isMetal ? 0.6 : 0.04
+        });
+        const patch = new THREE.Mesh(patchGeo, patchMat);
+        patch.position.copy(hit.point);
+        // nudge slightly along the surface normal so it sits visibly on top, not clipped into the mesh
+        if(hit.face){
+          const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+          patch.position.addScaledVector(n, 0.012);
+        }
+        treatmentGroup.add(patch);
+        refreshScanMode();
+      });
+
+      const colorNote = usedHeuristic
+        ? "Couleur gencive/dent estimée automatiquement (aucune couleur dans ce fichier) — approximative."
+        : "Couleur réelle du scanner utilisée.";
+      scanStatus.textContent = `Scan chargé : ${file.name} (${totalVerts} sommets). ${colorNote} Touchez le scan pour marquer une zone à traiter (matériau actuel : ${PROSTH_TYPES[state.options[state.activeOpt].prosthType].label}). Bascule Avant/Après pour comparer.`;
+    }catch(err){
+      console.warn('ProsthoSmile Sim: scan import failed', err);
+      scanStatus.textContent = "Échec de l'import — vérifiez que le fichier est un .STL ou .OBJ valide.";
+    }
+  };
+
+  threeState = { renderer, rafId:null };
+  (function animate(){
+    group.rotation.y = rotY;
+    group.rotation.x = rotX;
+    renderer.render(scene, camera);
+    threeState.rafId = requestAnimationFrame(animate);
+  })();
+}
+</script>
+
+<script type="module">
+// Real face/mouth landmark detection — MediaPipe FaceLandmarker, runs fully
+// client-side via WASM (the photo never leaves the browser). If the model
+// can't load (offline, blocked network, old browser) this fails silently
+// and the app falls back to the manual zone box — never breaks the flow.
+import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+// Standard MediaPipe FaceMesh outer-lip contour landmark indices.
+const LIP_OUTER = [61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146];
+
+let landmarkerPromise = null;
+function getLandmarker(){
+  if(!landmarkerPromise){
+    landmarkerPromise = (async ()=>{
+      try{
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+        return await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+          },
+          runningMode: "IMAGE",
+          numFaces: 1
+        });
+      }catch(e){
+        console.warn('ProsthoSmile Sim: MediaPipe unavailable, falling back to manual zone.', e);
+        return null;
+      }
+    })();
+  }
+  return landmarkerPromise;
+}
+
+window.runAutoMouthDetection = async function(){
+  const img = window.getUploadedImageEl && window.getUploadedImageEl();
+  if(!img){ window.applyAutoDetectedZone(null, false); return; }
+  const landmarker = await getLandmarker();
+  if(!landmarker){ window.applyAutoDetectedZone(null, false); return; }
+  try{
+    const result = landmarker.detect(img);
+    const faces = result && result.faceLandmarks;
+    if(!faces || !faces.length){ window.applyAutoDetectedZone(null, false); return; }
+    const lm = faces[0];
+    let minX=1,maxX=0,minY=1,maxY=0, found=false;
+    LIP_OUTER.forEach(i=>{
+      const p = lm[i];
+      if(!p) return;
+      found = true;
+      minX=Math.min(minX,p.x); maxX=Math.max(maxX,p.x);
+      minY=Math.min(minY,p.y); maxY=Math.max(maxY,p.y);
+    });
+    if(!found){ window.applyAutoDetectedZone(null, false); return; }
+    window.lastFaceLandmarks = lm; // full 468-point set with real z-depth, reused by the 3D preview
+    const padX=(maxX-minX)*0.14, padY=(maxY-minY)*0.30;
+    const box = {
+      x: Math.max(0, minX-padX),
+      y: Math.max(0, minY-padY*0.4),
+      w: Math.min(1-Math.max(0,minX-padX), (maxX-minX)+padX*2),
+      h: Math.min(1-Math.max(0,minY-padY*0.4), (maxY-minY)+padY)
+    };
+    window.applyAutoDetectedZone(box, true);
+  }catch(e){
+    console.warn('ProsthoSmile Sim: detection failed, falling back to manual zone.', e);
+    window.applyAutoDetectedZone(null, false);
+  }
+};
+
+// Warm the model up as soon as the script loads, so the first photo upload
+// doesn't have to wait for the full download+init before detecting.
+getLandmarker();
+</script>
+</body>
+</html>

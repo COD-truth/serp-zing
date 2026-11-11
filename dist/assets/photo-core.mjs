@@ -1,0 +1,54 @@
+export const VIEWS=['face','mouth'];
+export const SHADES={natural:[222,208,181],A1:[236,222,196],A2:[225,208,178],A3:[213,193,159],B1:[242,233,213]};
+export const TREATMENTS=['discussion','composite','veneers','crown','bridge','partial','implant'];
+export const MAX_EDGE=1800,MAX_IMAGE_BYTES=24*1024*1024,MAX_CASE_BYTES=14*1024*1024;
+export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+export function fitPhoto(w,h,W,H,zoom=1,pan=[0,0]){
+ const fit=Math.min(W/w,H/h),width=w*fit*zoom,height=h*fit*zoom;
+ const moveX=Math.max(0,(width-W)/2),moveY=Math.max(0,(height-H)/2);
+ return {width,height,x:(W-width)/2+clamp(pan[0],-1,1)*moveX,y:(H-height)/2+clamp(pan[1],-1,1)*moveY};
+}
+export const imagePoint=(x,y,rect)=>[(x-rect.x)/rect.width,(y-rect.y)/rect.height];
+const unit=n=>Number.isFinite(n)&&n>=0&&n<=1;
+export const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(unit);
+export const polygonArea=p=>Math.abs(p.reduce((sum,[x,y],i)=>{const [a,b]=p[(i+1)%p.length];return sum+x*b-y*a;},0))/2;
+const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+const inBox=(p,a,b)=>[0,1].every(i=>p[i]>=Math.min(a[i],b[i])-1e-10&&p[i]<=Math.max(a[i],b[i])+1e-10);
+function intersect(a,b,c,d){
+ const s=[cross(a,b,c),cross(a,b,d),cross(c,d,a),cross(c,d,b)];
+ if(s[0]*s[1]<0&&s[2]*s[3]<0)return true;
+ return s.some((x,i)=>Math.abs(x)<1e-10&&inBox([c,d,a,b][i],i<2?a:c,i<2?b:d));
+}
+export function validMask(points){
+ if(!Array.isArray(points)||points.length<3||points.length>40||!points.every(validPoint)||polygonArea(points)<.000025)return false;
+ for(let i=0;i<points.length;i++){
+  const a=points[i],b=points[(i+1)%points.length];if(Math.hypot(a[0]-b[0],a[1]-b[1])<.0005)return false;
+  for(let j=i+2;j<points.length;j++){if(i===0&&j===points.length-1)continue;if(intersect(a,b,points[j],points[(j+1)%points.length]))return false;}
+ }
+ return true;
+}
+export function validateEdit(e){
+ if(!e||!validMask(e.points)||!['shade','shape'].includes(e.mode)||!Object.hasOwn(SHADES,e.shade)||!unit(e.amount)||(e.source!=null&&!validPoint(e.source)))throw new Error('invalid-edit');
+ return {points:e.points.map(p=>p.slice()),mode:e.mode,shade:e.shade,amount:e.amount,source:e.source?.slice()??null};
+}
+export function tintPixels(data,shade,amount){
+ const rgb=SHADES[shade],s=clamp(amount,0,1),target=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+ for(let i=0;i<data.length;i+=4){if(!data[i+3])continue;const l=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2],lift=(target-l)*.30*s;
+  for(let k=0;k<3;k++)data[i+k]=clamp(data[i+k]+lift+((rgb[k]-target)-(data[i+k]-l))*.54*s,0,255);
+ }
+ return data;
+}
+export function validateCase(x){
+ if(!x||x.format!=='serp-zing-photo-case'||x.version!==1||!x.photos||!TREATMENTS.includes(x.treatment)||typeof x.alias!=='string'||x.alias.length>80||typeof x.notes!=='string'||x.notes.length>2000||!(x.fee===null||Number.isInteger(x.fee)&&x.fee>=0&&x.fee<=100000000)||typeof x.demo!=='boolean')throw new Error('invalid-case');
+ const photos={};for(const key of VIEWS){const p=x.photos[key];if(p===null||p===undefined){photos[key]=null;continue;}
+  if(typeof p.image!=='string'||p.image.length>6*1024*1024||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(p.image)||!Array.isArray(p.edits)||p.edits.length>24)throw new Error('invalid-case');
+  photos[key]={image:p.image,edits:p.edits.map(validateEdit)};
+ }
+ if(!photos.face&&!photos.mouth)throw new Error('invalid-case');
+ return {format:x.format,version:1,photos,alias:x.alias,notes:x.notes,treatment:x.treatment,fee:x.fee,demo:x.demo};
+}
+export const SCAN_LIBRARY=[
+ {id:'upper',fr:'Arcade supérieure',en:'Upper arch',kind:['Typodont scanné','Scanned typodont'],detail:['Couronne, facette et réparation de bord','Crown, veneer and edge repair'],author:'Luo Meng (UMP-45)',source:'https://github.com/UMP-45/dental-scan-geometry',triangles:73524},
+ {id:'lower',fr:'Arcade inférieure',en:'Lower arch',kind:['Typodont scanné','Scanned typodont'],detail:['Prothèses amovibles et aperçu des restaurations','Removable prostheses and restoration preview'],author:'Luo Meng (UMP-45)',source:'https://github.com/UMP-45/dental-scan-geometry',triangles:77181},
+ {id:'bridge',fr:'Bridge sur la 46',en:'Bridge at tooth 46',kind:['Scan de recherche Poseidon3D','Poseidon3D research scan'],detail:['46 absente dans le scan source, entre 45 et 47','46 is missing in the source scan, between 45 and 47'],author:'Tibor Kubik · Michal Spanel',source:'https://zenodo.org/records/15608906',triangles:155904}
+];

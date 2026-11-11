@@ -1,0 +1,9 @@
+{
+  "name": "prosthosmile",
+  "version": "0.9.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --import ./tests/register-three.mjs --test tests/*.test.mjs"
+  }
+}

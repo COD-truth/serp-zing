@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1920">
+  <meta name="description" content="SERP-ZING — private interactive dental scan and restoration preview.">
+  <title>SERP-ZING · Private studio</title>
+  <link rel="icon" href="./assets/favicon.svg?v=0.8" type="image/svg+xml">
+  <link rel="stylesheet" href="./assets/style.css?v=0.8">
+  <link rel="stylesheet" href="./assets/clinical.css?v=0.9">
+  <script type="importmap">{"imports":{"three":"./assets/three.module.js"}}</script>
+</head>
+<body>
+<div id="studioShell">
+<header class="topbar">
+  <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">S<span>↗</span></span><span><span data-no-translate>SERP<span class="brand-light">-ZING</span></span><small>RESTORATION STUDIO</small></span></a>
+  <div class="header-center"><span class="status-dot"></span> Private workspace <span class="version">STUDIO / 0.8</span></div>
+  <div class="top-actions"><a href="./" class="outline-btn">Photo studio</a><button class="text-btn language-btn" id="languageButton" aria-label="Switch language">EN</button><button class="outline-btn" id="patientReport">Patient report</button><button class="outline-btn" id="presentButton">Present</button><button class="text-btn" id="helpButton">Quick guide</button><button class="outline-btn" id="savePlan">Save plan <span aria-hidden="true">↓</span></button></div>
+</header>
+<main class="workspace">
+  <aside class="case-panel">
+    <div class="eyebrow">YOUR CASE</div><h1>A clearer view<br>of the next smile.</h1>
+    <p class="muted lead">Explore real surface geometry. Shape a restoration. Compare the result.</p>
+    <div class="section-heading"><span>01</span><h2>Choose a scan</h2></div>
+    <div class="sample-card"><div class="sample-icon" aria-hidden="true">⌁</div><div><strong>Sample scans</strong><small>Typodont + intraoral bridge case · CC BY 4.0</small></div></div>
+    <div class="segmented arch-switch"><button id="sampleUpper" class="active">Upper arch</button><button id="sampleLower">Lower arch</button></div>
+    <button id="sampleBridge" class="bridge-sample"><span aria-hidden="true">⌁</span><span><strong>Bridge case · new scan</strong><small>Missing tooth + adjacent supports</small></span><span aria-hidden="true">↗</span></button>
+    <div id="bridgeCaseNote" class="bridge-case-note" hidden><strong>Ready for a bridge preview</strong><p id="bridgeCaseSummary"></p><p>1. Build bridge · 2. Compare · 3. Detail</p></div>
+    <label class="upload-btn" for="scanInput"><span aria-hidden="true">↑</span> Load your scan<input id="scanInput" type="file" accept=".stl,.ply,.obj,.mtl,.glb,.png,.jpg,.jpeg,.webp" multiple></label>
+    <p class="tiny">STL, PLY, OBJ or GLB · up to 75 MB<br>For textured OBJ, select its MTL + images together.</p>
+    <div class="local-note"><span aria-hidden="true">◉</span><span>Your scan stays on this device.<br>No patient file is uploaded.</span></div>
+    <div class="scan-info"><div><span>SCAN</span><strong id="scanName" data-no-translate>Loading sample…</strong></div><div><span>GEOMETRY</span><strong id="scanStats">—</strong></div><div><span>COLOR SOURCE</span><strong id="colorSource">—</strong></div></div>
+    <details class="orientation"><summary>Orientation & display</summary><div class="rotation-controls"><button data-axis="x">Rotate X 90°</button><button data-axis="y">Rotate Y 90°</button><button data-axis="z">Rotate Z 90°</button></div><label class="field">Import units<select id="unitSelect"><option value="mm">Millimeters</option><option value="cm">Centimeters</option><option value="m">Meters</option><option value="visual">Unknown · visual fit</option></select></label><label class="field">Uncolored scan tint<select id="scanTint"><option value="neutral">Neutral scan</option><option value="enamel">Ivory model</option><option value="gingiva">Gingival model</option></select></label></details>
+    <div class="section-heading second"><span>02</span><h2>Select a site</h2></div>
+    <p class="muted">Select a tooth, or mark several missing sites for a bridge or partial denture. On your scan, first click a placement surface.</p>
+    <label class="field">Selected tooth / site<select id="fdiSelect" aria-label="Selected tooth FDI number"></select></label>
+    <p class="tiny" id="selectionHint">Demo tooth regions are approximate, manually derived masks.</p>
+    <div id="demoConditionPanel" class="demo-condition"><label class="field">Demo tooth condition<select id="demoCondition"><option value="broken">Broken crown</option><option value="missing">Missing tooth</option><option value="intact">Intact tooth</option></select></label><p class="tiny">Simulated damage for this demo. Repair the fractured edge or replace the outer crown.</p></div>
+    <div class="case-footer"><a href="./assets/credits.html" target="_blank" rel="noopener">Assets & licenses ↗</a><button class="text-btn" id="loadPlanButton">Open a saved plan</button><input type="file" id="planInput" accept=".json" hidden></div>
+  </aside>
+  <section class="stage" aria-label="Interactive dental simulation">
+    <div class="stage-top"><div><span class="eyebrow">3D WORKSPACE</span><div class="case-title" id="caseTitle">Maxillary demo <span>01</span></div></div><div class="stage-head-actions"><div class="segmented compare-switch"><button id="beforeButton">Before</button><button id="afterButton" class="active">After</button><button id="splitButton">Compare</button></div><button id="expandViewer" class="outline-btn" aria-pressed="false">Expand view</button></div></div>
+    <div class="presentation-tools"><span>DEMO CASES</span><button data-demo="bridge">Bridge · 46</button><button data-demo="fracture">Fracture · 11</button><button data-demo="partial">PAP / flexible</button><button id="presentBuild" class="primary-btn">Build preview</button><button id="presentPlan">Plan & estimate</button></div>
+    <div class="render-tools"><label>Lighting<select id="lightingPreset"><option value="clinical">Clinical</option><option value="studio">Studio</option><option value="detail">Detail light</option></select></label><label>Quality<select id="renderQuality"><option value="fine">Fine</option><option value="ultra">Ultra</option><option value="balanced">Balanced</option></select></label><label>Exposure<input id="exposure" type="range" min="0.7" max="1.3" value="1" step="0.01"></label></div><div class="viewport" id="viewport">
+      <div class="view-label" id="viewLabel">AFTER <span>RESTORATION PREVIEW</span></div>
+      <div class="before-label" id="beforeLabel" hidden>BEFORE</div>
+      <div class="split-line" id="splitLine" hidden><span>↔</span></div>
+      <input type="range" id="compareSlider" class="compare-slider" min="15" max="85" value="50" aria-label="Before and after comparison divider" hidden>
+      <div class="loading" id="loading"><div class="spinner"></div><strong>Preparing the dental scan</strong><span>Loading measured surface geometry…</span></div>
+      <div class="empty-error" id="viewerError" hidden></div>
+      <div class="viewer-actions"><button id="viewFront" title="Front view">Front</button><button id="viewOcclusal" title="Occlusal view">Occlusal</button><button id="viewSide" title="Side view">Side</button><button id="focusTooth" title="Inspect selected tooth and adjacent anatomy">Detail</button><button id="fitView" title="Fit scan in view">Fit</button><button id="zoomViewerOut" aria-label="Zoom out">−</button><button id="zoomViewerIn" aria-label="Zoom in">+</button></div>
+      <div class="interaction-hint" id="interactionHint"><span>↔ Drag to orbit</span><span>Scroll to zoom</span><span>Click a tooth to select</span></div>
+    </div>
+    <div class="presentation-estimate"><div><strong id="presentationCount">0 restorations</strong><small id="presentationFeeStatus">Illustrative demo estimate</small></div><strong id="presentationTotal">0 XAF</strong></div>
+    <div class="tooth-strip"><div><span class="eyebrow">FDI TOOTH MAP</span><span class="map-note">Select a tooth to preview</span></div><div class="teeth" id="toothMap" aria-label="Tooth selector"></div></div>
+    <div class="stage-bottom"><div class="scale-note"><span class="status-dot"></span><span id="stageStatus" role="status" aria-live="polite">Initializing the viewer…</span></div><button id="snapshot" class="text-btn">Save image <span aria-hidden="true">↗</span></button></div>
+    <div class="clinical-note">Visual communication preview. Fit, margins, occlusion and implant positioning require clinical design and verification.</div>
+  </section>
+  <aside class="inspector">
+    <div class="eyebrow">03 / RESTORATION</div><div class="inspector-title"><h2>Design the change</h2><span class="site-badge" id="siteBadge">FDI 11</span></div>
+    <div class="inspector-tabs" role="tablist" aria-label="Studio panels"><button id="tabdesign" role="tab" aria-controls="designPanel" class="active">Design</button><button id="tabplanning" role="tab" aria-controls="planningPanel">Plan & estimate</button><button id="tabconsultation" role="tab" aria-controls="consultationPanel">Consultation</button><button id="tabfees" role="tab" aria-controls="feesPanel">Fees</button></div>
+    <div id="designPanel" role="tabpanel" aria-labelledby="tabdesign">
+    <div class="restoration-types" id="restorationTypes"><button data-type="repair" class="active"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25V9c0-6 18-6 18 0v16Z"/><path d="m7 17 5-2 6 4 7-2M9 23h14M15 22v3"/></svg>Repair edge</button><button data-type="crown"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 25c-2-4-5-9-4-15 1-6 8-6 11-3 3-3 10-3 11 3 1 6-2 11-4 15-3 3-3-6-7-6s-4 9-7 6Z"/></svg>Crown</button><button data-type="veneer"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 25c-3-5-4-12-3-16 2-5 6-5 10-2 4-3 8-3 10 2 1 4 0 11-3 16"/><path d="M10 25h12M9 10h14M8 14h16M9 18h14"/></svg>Veneer</button><button data-type="implant"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 12V7c0-5 16-5 16 0v5ZM12 14h8l-2 15h-4ZM11 17h10M12 21h8M13 25h6"/></svg>Implant</button><button data-type="bridge"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24V9c0-5 8-5 8 0v15M12 24V10c0-5 8-5 8 0v14M21 24V9c0-5 8-5 8 0v15M9 16h15M3 24h26"/></svg>Bridge</button><button data-type="pap"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 5c-12 27 32 27 20 0M9 7c-7 19 21 19 14 0M3 17h8M21 17h8M11 24v5M21 24v5"/></svg>PAP</button><button data-type="valplast"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 5c-12 27 32 27 20 0M9 7c-7 19 21 19 14 0M3 17c6-5 8 0 7 5M29 17c-6-5-8 0-7 5"/></svg>Flexible</button></div>
+    <p class="type-description" id="typeDescription">Restore the missing fracture edge and preserve the remaining tooth.</p>
+    <label class="implant-toggle" id="implantToggle" hidden><input type="checkbox" id="showImplant"> See implant body through gingiva <small>Schematic · no bone model</small></label>
+    <div id="prosthesisPanel" class="prosthesis-panel" hidden>
+      <div class="section-label">MISSING TEETH <span id="missingSites">None selected</span></div>
+      <p class="tiny">Click the FDI map to choose replacement sites. In the demo, this also creates the gaps.</p>
+      <div class="gap-presets"><button id="centralPreset">Demo: central gap</button><button id="posteriorPreset">Demo: bilateral gaps</button></div>
+      <p id="spanHint" class="span-hint" role="status"></p>
+      <div id="partialOptions">
+        <label class="field" id="papStylePanel">PAP construction<select id="papStyle"><option value="acrylic">Acrylic base + wire clasps</option><option value="metal">Metal framework + acrylic saddles</option></select></label>
+        <div class="slider-row"><label for="baseThickness">Base thickness</label><input id="baseThickness" type="range" min="0.8" max="3" step="0.1" value="1.6"><output id="baseThicknessValue">1.6</output></div>
+        <div class="slider-row"><label for="flangeHeight">Flange height</label><input id="flangeHeight" type="range" min="1" max="6" step="0.1" value="3.5"><output id="flangeHeightValue">3.5</output></div>
+      </div>
+      <p class="tiny">Flexible partial is a Valplast-style appearance preview, without brand certification or tissue-fit validation.</p>
+    </div>
+    <label class="isolate-toggle"><input type="checkbox" id="isolateProsthesis"> Inspect restorations alone <small>Hides the scan in After view.</small></label>
+    <div class="section-label">ENAMEL SHADE <span id="shadeName">A1</span></div><div class="shade-options" id="shadeOptions"></div>
+    <label class="field">Material<select id="materialSelect"><option value="composite">Composite</option><option value="ceramic">Glass ceramic</option><option value="zirconia">Zirconia</option></select></label>
+    <label class="match-shade" id="matchShadePanel"><input id="matchShade" type="checkbox" checked> Match remaining enamel <small>Blend shade and finish at the fracture interface.</small></label>
+    <div id="crownDesignPanel"><div class="section-label separator"><span id="contourHeading">EDGE CONTOUR</span> <span id="crownEditStatus">New repair</span></div><label class="field">Anatomical shape<select id="crownShape"><option value="natural">Natural</option><option value="slim">Slim</option><option value="full">Fuller</option></select></label><div class="slider-row"><label for="crownFullness">Convexity</label><input id="crownFullness" type="range" min="0" max="1" step="0.01" value="0"><output id="crownFullnessValue">0%</output></div><div class="slider-row"><label for="crownLength">Edge / cusp</label><input id="crownLength" type="range" min="-1" max="2" step="0.05" value="0"><output id="crownLengthValue">0.00</output></div></div>
+    <button class="primary-btn" id="addRestoration">Repair fracture · 11</button>
+    <p class="tiny" id="placementHint">Reference anatomy is fitted approximately to the tooth’s visible dimensions.</p>
+    <div class="section-label separator">REFINE PLACEMENT <button class="text-btn" id="resetTransform">Reset</button></div>
+    <div class="slider-row"><label for="width">Width</label><input type="range" id="width" min="0.7" max="1.35" step="0.01" value="1"><output id="widthValue">100%</output></div>
+    <div class="slider-row"><label for="height">Height</label><input type="range" id="height" min="0.7" max="1.35" step="0.01" value="1"><output id="heightValue">100%</output></div>
+    <div class="slider-row"><label for="depth">Depth</label><input type="range" id="depth" min="0.65" max="1.4" step="0.01" value="1"><output id="depthValue">100%</output></div>
+    <div class="slider-row"><label for="offsetX">Left / right</label><input type="range" id="offsetX" min="-5" max="5" step="0.1" value="0"><output id="offsetXValue">0.0</output></div>
+    <div class="slider-row"><label for="offsetY">Up / down</label><input type="range" id="offsetY" min="-5" max="5" step="0.1" value="0"><output id="offsetYValue">0.0</output></div>
+    <div class="slider-row"><label for="offsetZ">In / out</label><input type="range" id="offsetZ" min="-5" max="5" step="0.1" value="0"><output id="offsetZValue">0.0</output></div>
+    <div class="slider-row"><label for="rotation">Rotation</label><input type="range" id="rotation" min="-45" max="45" step="1" value="0"><output id="rotationValue">0°</output></div>
+    <div class="section-label separator">GINGIVAL APPEARANCE</div><div class="gum-options" id="gumOptions"><button data-gum="#c4847e" class="active" style="--swatch:#c4847e" title="Light rose" aria-label="Light rose gingiva"></button><button data-gum="#ac6f6b" style="--swatch:#ac6f6b" title="Muted rose" aria-label="Muted rose gingiva"></button><button data-gum="#875a55" style="--swatch:#875a55" title="Pigmented gingiva" aria-label="Pigmented gingiva"></button><button data-gum="#704a43" style="--swatch:#704a43" title="Deep pigmented gingiva" aria-label="Deep pigmented gingiva"></button></div>
+    <div class="slider-row"><label for="gumGloss">Surface sheen</label><input type="range" id="gumGloss" min="0" max="1" step="0.01" value="0.35"><output id="gumGlossValue">35%</output></div><p class="tiny" id="gumHint">Demo gingiva is shaded from a manual mask.</p>
+    <div class="section-label separator">TREATMENT PLAN <span id="restorationCount">0</span></div><div id="restorationList" class="restoration-list"><p class="muted">Your restorations will appear here.</p></div>
+    <button class="text-btn danger" id="clearRestorations">Clear restorations</button>
+    </div>
+    <div id="planningPanel" role="tabpanel" aria-labelledby="tabplanning" hidden>
+      <p class="muted">Compare options for the entered findings. Clinical suitability remains to be confirmed.</p>
+      <div id="planningContext"></div>
+      <div class="chart-result"><strong id="chartClass"></strong><span id="chartSites"></span><small>Chart-based classification · clinician confirmation required. Third molars excluded by default.</small></div>
+      <p class="tiny classification-assumption">Classification assumes the entered gaps will be replaced and no extractions are planned. Reassess after examination.</p>
+      <div id="treatmentOptions" class="treatment-options"></div>
+      <div class="estimate-card"><div class="eyebrow">CURRENT 3D PLAN</div><p id="feeStatus" class="fee-status"></p><div id="estimateLines"></div><div id="estimateExtras"></div><div class="estimate-total"><span>Total</span><strong id="estimateTotal">0 XAF</strong></div><p class="tiny">Only built restorations are included. Option cards show separate, undiscounted comparisons.</p><button class="primary-btn" id="summaryButton">Summary / print estimate</button></div>
+      <p class="tiny">Not a diagnosis or prescription. Examination, radiographs where indicated, periodontal findings and occlusion remain necessary.</p>
+    </div>
+    <div id="feesPanel" role="tabpanel" aria-labelledby="tabfees" hidden><h3>Practice fees</h3><p class="muted">Illustrative sample amounts in XAF, not surveyed market prices. Edit each item for your practice. Fee preferences stay on this browser.</p><div id="feeInputs"></div><p class="tiny">Bridge units include supporting crowns and pontics. Implant pricing separates implant + abutment from its crown. Partial dentures include a base plus replacement teeth. No tax or unlisted care is added automatically.</p></div>
+    <div id="consultationPanel" role="tabpanel" aria-labelledby="tabconsultation" hidden><h3>Consultation notes</h3><p class="muted">Enter findings and the agreed plan. Notes stay on this device and are included only when you export a plan or report.</p><div id="consultationFields"></div><label class="check-field"><input type="checkbox" id="consultationReviewed"><span>I reviewed this consultation and estimate</span></label><button id="consultationReport" class="primary-btn">Patient report</button><p class="tiny">Review is self-recorded, not a clinical certification or digital signature. Changes require a new review.</p></div>
+  </aside>
+</main>
+<dialog id="helpDialog"><button class="dialog-close" id="closeHelp" aria-label="Close guide">×</button><div class="eyebrow">SERP-ZING / QUICK GUIDE</div><h2>Scan. Explore. Explain.</h2>
+<p>Use Consultation to record the discussion, examination, options, care instructions and follow-up. Patient report combines these notes, the current 3D before/after view and the itemized estimate. No diagnosis or medication is filled in automatically.</p><p>Start with the bridge case: 46 is absent between 45 and 47 in a real, openly licensed intraoral scan. Build bridge, then use Before / After / Compare. Detail frames the complete span.</p>
+<p>Use Plan & estimate to compare ceramic or zirconia bridges, an implant with its crown, acrylic or metal PAP, and flexible partial dentures. Options reflect entered tooth-chart findings and require clinical assessment.</p>
+<p>For composite repair, load Upper arch: the fractured edge of 11 is rebuilt from known reference anatomy. Crown and veneer controls reshape the added surface. Imported scans use manually placed templates; patient-specific fracture fitting is not available.</p>
+<p>In Fees, replace the illustrative XAF amounts with your practice fees. Bridge estimates count pontics and supporting crowns; implants include a separate crown line. The current estimate counts only restorations already built. Review optional extras before printing.</p>
+<p>Present opens a focused layout and requests fullscreen for this studio. Your browser may restrict fullscreen. Use Escape or Exit presentation to return. FR / EN switches language.</p>
+<p>Scans are processed on this device. Saved plans contain cropped restoration surfaces, clinical inputs and fees, but omit the full scan. Reload the same scan to reopen a plan. Keep exported files secure.</p>
+<p>Lighting and Quality change the presentation only. Ultra uses higher resolution shadows when supported; Balanced reduces graphics load. Captured scan colors remain unchanged.</p>
+<p>Appearance is simulated. Geometry, margins, tissue adaptation, contacts, occlusion and bone clearance require professional verification. Flexible partials show a Valplast-style appearance without brand certification.</p>
+<details><summary>Clinical references</summary><p>Clinical prompts draw on patient information from the ADA, NHS and American College of Prosthodontists; the app’s rules are communication aids.</p><ul><li><a href="https://www.mouthhealthy.org/all-topics-a-z/bridges" target="_blank" rel="noopener">ADA · Bridges</a></li><li><a href="https://www.mouthhealthy.org/all-topics-a-z/crowns/" target="_blank" rel="noopener">ADA · Crowns</a></li><li><a href="https://www.nhs.uk/tests-and-treatments/dentures/" target="_blank" rel="noopener">NHS · Dentures</a></li><li><a href="https://www.gotoapro.org/dental-implants-faq/" target="_blank" rel="noopener">ACP · Dental implants</a></li></ul></details><a href="./assets/credits.html" target="_blank" rel="noopener">Assets & licenses ↗</a></dialog>
+<dialog id="summaryDialog"><button class="dialog-close" id="closeSummary" aria-label="Close summary">×</button><div id="summaryBody" data-no-translate></div><button class="primary-btn" id="printSummary">Print / save PDF</button></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+</div>
+<script type="module" src="./assets/app.mjs?v=0.9"></script>
+</body></html>

@@ -1,0 +1,404 @@
+{
+  "case": "000099",
+  "arch": "mandible",
+  "originality": "Real IOS scan with original bounded missing-tooth gap, not a synthetic tooth removal.",
+  "actualMissingFdi": [
+    38,
+    46
+  ],
+  "boundedGapFdi": 46,
+  "adjacentAbutmentsFdi": [
+    45,
+    47
+  ],
+  "contralateralDonorFdi": 36,
+  "annotationConvention": "Author-supplied REGIONS_FACES_QUADRANT_NUMBERING_before_model_trimming_mandible.pkl contains direct FDI labels31-48 with0 for gingiva. All155904 source STL faces correspond one-to-one with the same155904 labels. Converted REGIONS_FACES uses sequential tooth IDs0-13 and17 for gingiva; equivalence to supplied quadrant labels was verified per face.",
+  "rawIdToFdi": {
+    "0": [
+      48
+    ],
+    "1": [
+      47
+    ],
+    "2": [
+      45
+    ],
+    "3": [
+      44
+    ],
+    "4": [
+      43
+    ],
+    "5": [
+      42
+    ],
+    "6": [
+      41
+    ],
+    "7": [
+      31
+    ],
+    "8": [
+      32
+    ],
+    "9": [
+      33
+    ],
+    "10": [
+      34
+    ],
+    "11": [
+      35
+    ],
+    "12": [
+      36
+    ],
+    "13": [
+      37
+    ],
+    "17": [
+      0
+    ]
+  },
+  "verticesAfterExactWelding": 77954,
+  "faces": 155904,
+  "faceCounts": {
+    "0": 97554,
+    "31": 2701,
+    "32": 2608,
+    "33": 3427,
+    "34": 3537,
+    "35": 4171,
+    "36": 7354,
+    "37": 6327,
+    "41": 2597,
+    "42": 2998,
+    "43": 3493,
+    "44": 3319,
+    "45": 3837,
+    "47": 6676,
+    "48": 5305
+  },
+  "faceMeanCentersSourceCoordinates": {
+    "0": [
+      -4.98174,
+      -4.65232,
+      4.595
+    ],
+    "31": [
+      12.58049,
+      21.71236,
+      13.41013
+    ],
+    "32": [
+      17.00179,
+      18.91631,
+      13.09947
+    ],
+    "33": [
+      20.6761,
+      13.95338,
+      12.46938
+    ],
+    "34": [
+      22.22325,
+      6.67481,
+      12.41253
+    ],
+    "35": [
+      24.24384,
+      -0.17282,
+      12.0116
+    ],
+    "36": [
+      23.99298,
+      -9.0091,
+      12.3125
+    ],
+    "37": [
+      21.67659,
+      -20.21751,
+      11.48907
+    ],
+    "41": [
+      7.60461,
+      23.32831,
+      13.26263
+    ],
+    "42": [
+      2.4157,
+      23.15513,
+      13.11313
+    ],
+    "43": [
+      -3.29364,
+      20.77895,
+      12.36561
+    ],
+    "44": [
+      -8.91441,
+      15.67688,
+      12.48524
+    ],
+    "45": [
+      -13.80078,
+      9.63294,
+      11.74073
+    ],
+    "47": [
+      -22.73853,
+      -5.1778,
+      11.31637
+    ],
+    "48": [
+      -26.92956,
+      -15.16351,
+      14.10637
+    ]
+  },
+  "boundsByFdi": {
+    "0": [
+      [
+        -34.89012,
+        -30.71779,
+        -3.53867
+      ],
+      [
+        31.97995,
+        25.76435,
+        16.53788
+      ]
+    ],
+    "31": [
+      [
+        9.40919,
+        17.05404,
+        8.28722
+      ],
+      [
+        15.51888,
+        23.84399,
+        16.21909
+      ]
+    ],
+    "32": [
+      [
+        13.59618,
+        14.98303,
+        7.62474
+      ],
+      [
+        19.49551,
+        21.58068,
+        15.83205
+      ]
+    ],
+    "33": [
+      [
+        15.75214,
+        10.00866,
+        5.91224
+      ],
+      [
+        24.13882,
+        17.56087,
+        15.74088
+      ]
+    ],
+    "34": [
+      [
+        18.03332,
+        2.84857,
+        7.54329
+      ],
+      [
+        26.11251,
+        10.82714,
+        14.41354
+      ]
+    ],
+    "35": [
+      [
+        19.5048,
+        -3.77732,
+        6.85845
+      ],
+      [
+        28.40151,
+        3.7847,
+        13.96451
+      ]
+    ],
+    "36": [
+      [
+        18.95733,
+        -15.09511,
+        7.68089
+      ],
+      [
+        29.46272,
+        -3.56463,
+        14.42599
+      ]
+    ],
+    "37": [
+      [
+        16.89378,
+        -25.96773,
+        7.73858
+      ],
+      [
+        27.66693,
+        -14.19429,
+        14.04356
+      ]
+    ],
+    "41": [
+      [
+        4.73635,
+        18.53648,
+        8.23018
+      ],
+      [
+        10.50056,
+        25.1828,
+        15.96992
+      ]
+    ],
+    "42": [
+      [
+        -0.58502,
+        18.14042,
+        8.10503
+      ],
+      [
+        5.33172,
+        25.36448,
+        16.07667
+      ]
+    ],
+    "43": [
+      [
+        -6.83632,
+        16.10694,
+        6.57601
+      ],
+      [
+        0.49723,
+        24.68894,
+        15.52494
+      ]
+    ],
+    "44": [
+      [
+        -12.7407,
+        11.64104,
+        7.95367
+      ],
+      [
+        -5.51531,
+        19.93879,
+        14.74232
+      ]
+    ],
+    "45": [
+      [
+        -17.43431,
+        5.59444,
+        7.35089
+      ],
+      [
+        -9.94388,
+        14.3604,
+        14.40787
+      ]
+    ],
+    "47": [
+      [
+        -29.76579,
+        -11.99133,
+        6.74538
+      ],
+      [
+        -17.78924,
+        0.48312,
+        14.2676
+      ]
+    ],
+    "48": [
+      [
+        -33.22606,
+        -21.10747,
+        9.66157
+      ],
+      [
+        -22.31462,
+        -9.30262,
+        17.03017
+      ]
+    ]
+  },
+  "globalBoundsSourceCoordinates": [
+    [
+      -34.89012146,
+      -30.7177906,
+      -3.538666725
+    ],
+    [
+      31.97994804,
+      25.76434517,
+      17.03016663
+    ]
+  ],
+  "sourceAxisUnits": "STL has no unit tag. Source paper discusses mesh distances in millimeters; validate scale and orientation in consuming viewer. NPZ does not reorient or recenter geometry.",
+  "sourceTitle": "Poseidon3D Dataset from Paper Addressing Challenging Teeth Segmentation Cases in 3D Dental Surface Orthodontic Scans",
+  "sourceCreators": [
+    "Tibor Kubik",
+    "Michal Spanel"
+  ],
+  "sourceRecordUrl": "https://zenodo.org/records/15608906",
+  "sourceLicenseApi": "https://zenodo.org/api/records/15608906",
+  "license": "CC BY4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "licenseEvidence": {
+    "metadata.license.id": "cc-by-4.0",
+    "zenodoMetadataLicense": {
+      "id": "cc-by-4.0"
+    }
+  },
+  "archiveUrl": "https://zenodo.org/api/records/15608906/files/poseidon3d.zip/content",
+  "archiveSize": 1029192163,
+  "archivePublishedChecksum": "md5:44904dbb8d55ba6b48380eeca89933d6",
+  "archiveChecksumValidation": "Full archive checksum not verified because only selected byte ranges were retrieved; every extracted member CRC32 validated against ZIP central directory.",
+  "memberChecksums": {
+    "data/000099/000099_REGIONS_FACES_mandible.pkl": {
+      "sha256": "39f92323e2fb795e5a5eaaca651dbfcac46db3355071e528ac4fd3c053e2e6b9",
+      "crc32": "d13e563a",
+      "bytes": 312126
+    },
+    "data/000099/exported_case_ortho23_000186_REGIONS_FACES_QUADRANT_NUMBERING_before_model_trimming_mandible.pkl": {
+      "sha256": "1b233ec6081d7bf65220ae7842fc6ce2b09acb61b67e59416f262f8fab502730",
+      "crc32": "41908425",
+      "bytes": 312126
+    },
+    "data/000099/000099_MODEL_mandible.stl": {
+      "sha256": "f0e99e848355cea4829542dd067a06499a212ab186d34a78fe41b3678f0591d5",
+      "crc32": "97e5719a",
+      "bytes": 33504708
+    },
+    "data/000099/000099_MAPPING_mandible.pkl": {
+      "sha256": "277ddfffe3eafe2af025afa5990c5a6ec87a2bb941e76e3686ace77471d4c0f9",
+      "crc32": "48f75160",
+      "bytes": 50
+    }
+  },
+  "paperUrl": "https://doi.org/10.3390/bioengineering11101014",
+  "processing": "ASCII STL read in face order; exact-coordinate vertex welding, then float32 NPZ storage. No tooth removal, new gingiva, synthesis, scaling, centering or decimation. Original dataset contains no color; enamel and gingiva appearance must be simulated from annotations.",
+  "npzKeys": [
+    "vertices",
+    "faces",
+    "faceLabels"
+  ],
+  "displayDerivative": "bridge-scan.json",
+  "changesInProsthoSmile": "Rigid orientation/translation and 0.0001 mm rounding, original author FDI face regions retained; separate mirrored36-derived, width-fitted, basal-capped pontic for46. Missing46 remains absent from the source scan geometry. Colors and finish are simulated."
+}

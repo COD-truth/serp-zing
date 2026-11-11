@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile,stat} from 'node:fs/promises';
+import {fitPhoto,imagePoint,polygonArea,validMask,validateEdit,validateCase,tintPixels,SCAN_LIBRARY} from '../dist/assets/photo-core.mjs';
+const mask=[[.32,.42],[.52,.42],[.53,.52],[.33,.51]];
+const edit={mode:'shape',shade:'A2',amount:.8,source:[.5,.48],points:mask};
+const example={format:'serp-zing-photo-case',version:1,photos:{face:{image:'data:image/jpeg;base64,/9j/2Q==',edits:[edit]},mouth:null},treatment:'composite',alias:'P-001',notes:'À vérifier au fauteuil.',fee:35000,demo:false};
+test('photo coordinate conversion stays stable through enlargement, zoom, and panning',()=>{
+ for(const [W,H,zoom,pan]of [[1024,540,1,[0,0]],[1400,900,3,[.6,-.7]],[360,640,2.5,[-1,1]]]){const r=fitPhoto(768,1024,W,H,zoom,pan),q=imagePoint(r.x+r.width*.42,r.y+r.height*.57,r);assert.ok(Math.abs(q[0]-.42)<1e-12);assert.ok(Math.abs(q[1]-.57)<1e-12);assert.ok(Math.abs(r.width/r.height-.75)<1e-12);}
+});
+test('hand traces reject repeated vertices, crossings, out-of-image or microscopic masks',()=>{
+ assert.ok(validMask(mask));assert.ok(polygonArea(mask)>.01);
+ for(const points of [[[.1,.1],[.8,.8],[.1,.7],[.8,.1]],[[.3,.4],[.3,.4],[.5,.4],[.5,.6]],[[0,0],[.001,0],[0,.001]],[[.2,.2],[1.1,.3],[.4,.6]],[[NaN,.1],[.3,.4],[.5,.6]]])assert.equal(validMask(points),false);
+});
+test('enamel shade adjustment preserves alpha, non-edited strength and brightness ordering',()=>{
+ const initial=new Uint8ClampedArray([172,156,126,255,226,215,190,255,14,21,25,0]),zero=initial.slice(),bright=initial.slice(),dark=initial.slice();
+ tintPixels(zero,'B1',0);assert.deepEqual(zero,initial);tintPixels(bright,'B1',.9);tintPixels(dark,'A3',.9);assert.ok(bright[0]>dark[0]);assert.ok(bright[4]>bright[0]);assert.equal(bright[3],255);assert.deepEqual(bright.slice(8),initial.slice(8));
+});
+test('local cases round-trip both view metadata and edits, and reject URLs or unsupported records',()=>{
+ const result=validateCase(JSON.parse(JSON.stringify(example)));assert.deepEqual(result,example);result.photos.face.edits[0].points[0][0]=.7;assert.equal(example.photos.face.edits[0].points[0][0],.32);
+ for(const data of [{...example,fee:-1},{...example,fee:2.5},{...example,version:2},{...example,treatment:'made-up'},{...example,notes:'x'.repeat(2001)},{...example,photos:{}},{...example,photos:{face:{image:'https://example.test/photo.jpg',edits:[]}}},{...example,photos:{face:{image:'data:image/svg+xml;base64,PHN2Zz4=',edits:[]}}}])assert.throws(()=>validateCase(data));
+ assert.throws(()=>validateEdit({...edit,source:[-1,1]}));assert.throws(()=>validateEdit({...edit,shade:'__proto__'}));
+});
+test('gallery entries match the three original licensed mesh files and have real thumbnails',async()=>{
+ assert.deepEqual(SCAN_LIBRARY.map(m=>m.id),['upper','lower','bridge']);for(const m of SCAN_LIBRARY){const mesh=JSON.parse(await readFile(new URL('../dist/assets/'+m.id+'-scan.json',import.meta.url)));assert.equal(mesh.indices.length/3,m.triangles);assert.equal(mesh.metadata.license,'CC BY 4.0');assert.equal(mesh.metadata.sourceUrl,m.source);assert.ok((await stat(new URL('../dist/assets/model-'+m.id+'.webp',import.meta.url))).size>5000);}
+});
