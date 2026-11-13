@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),dist=resolve(root,'dist');
-for(const [page,module] of [['studio.html','assets/app.mjs'],['index.html','assets/phone.mjs']]){
+for(const [page,module] of [['studio.html','assets/app.mjs'],['index.html','assets/phone.mjs'],['index.html','assets/guided-camera.mjs']]){
  const html=await readFile(resolve(dist,page),'utf8'),code=await readFile(resolve(dist,module),'utf8');
  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length,'Duplicate UI ID in '+page);for(const m of code.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(m[1]),'Missing UI element: '+m[1]);
 }

@@ -18,7 +18,7 @@ test('enamel shade adjustment preserves alpha, non-edited strength and brightnes
 });
 test('local cases round-trip both view metadata and edits, and reject URLs or unsupported records',()=>{
  const result=validateCase(JSON.parse(JSON.stringify(example)));assert.deepEqual(result,example);result.photos.face.edits[0].points[0][0]=.7;assert.equal(example.photos.face.edits[0].points[0][0],.32);
- for(const data of [{...example,fee:-1},{...example,fee:2.5},{...example,version:2},{...example,treatment:'made-up'},{...example,notes:'x'.repeat(2001)},{...example,photos:{}},{...example,photos:{face:{image:'https://example.test/photo.jpg',edits:[]}}},{...example,photos:{face:{image:'data:image/svg+xml;base64,PHN2Zz4=',edits:[]}}}])assert.throws(()=>validateCase(data));
+ for(const data of [{...example,fee:-1},{...example,fee:2.5},{...example,version:99},{...example,treatment:'made-up'},{...example,notes:'x'.repeat(2001)},{...example,photos:{}},{...example,photos:{face:{image:'https://example.test/photo.jpg',edits:[]}}},{...example,photos:{face:{image:'data:image/svg+xml;base64,PHN2Zz4=',edits:[]}}}])assert.throws(()=>validateCase(data));
  assert.throws(()=>validateEdit({...edit,source:[-1,1]}));assert.throws(()=>validateEdit({...edit,shade:'__proto__'}));
 });
 test('gallery entries match the three original licensed mesh files and have real thumbnails',async()=>{
