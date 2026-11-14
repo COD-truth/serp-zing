@@ -1,6 +1,6 @@
 import {VIEWS,SHADES,MAX_EDGE,MAX_IMAGE_BYTES,MAX_CASE_BYTES,clamp,fitPhoto,imagePoint,validPoint,validMask,validateCase,validateEdit,tintPixels,SCAN_LIBRARY} from './photo-core.mjs?v=0.10';
 import {emptyPhotos} from './capture-core.mjs';
-import {mountGuidedCamera} from './guided-camera.mjs?v=0.10';
+import {mountGuidedCamera} from './guided-camera.mjs?v=0.11';
 
 const $=id=>document.getElementById(id),canvas=$('photoCanvas'),viewport=$('photoViewport');
 const S={photos:emptyPhotos(),view:'face',compare:'before',split:.5,zoom:1,pan:[0,0],tool:'idle',draft:[],selected:null,expanded:false,busy:false,demo:false,gallery:false};
@@ -64,7 +64,14 @@ function formEdit(){return {mode:$('photoMode').value,shade:$('photoShade').valu
 function updateEdit(){const p=current(),e=activeEdit();if(e){Object.assign(e,formEdit());p.edited=null;S.compare='after';}refresh();}
 function syncFields(e){$('photoMode').value=e.mode;$('photoShade').value=e.shade;$('photoAmount').value=Math.round(e.amount*100);}
 function refresh(){
- const p=current(),has=!!p,any=VIEWS.some(key=>S.photos[key]),e=activeEdit();
+ const p=current(),has=!!p,count=VIEWS.filter(key=>S.photos[key]).length,any=count>0,e=activeEdit();
+ const edited=VIEWS.some(key=>S.photos[key]?.edits.length);
+ $('captureProgress').textContent=tr(count+' photo(s) · arcade facultative',count+' photo(s) · arch optional');
+ $('compareProgress').textContent=edited?tr('Aperçu disponible','Preview available'):tr('Tracez une zone pour simuler','Trace an area to simulate');
+ $('reportProgress').textContent=S.demo?tr('Exemple fictif en FCFA','Fictional example in FCFA'):tr('Option et estimation en FCFA','Option and FCFA estimate');
+ $('captureStep').disabled=S.busy;
+ $('compareStep').disabled=!any||S.busy;
+ $('reportStep').disabled=!any||S.busy;
  for(const key of VIEWS){const photo=S.photos[key],img=$(key+'Thumb');img.hidden=!photo;if(photo&&img.getAttribute('src')!==photo.thumb)img.src=photo.thumb;if(!photo)img.removeAttribute('src');$(key+'Status').textContent=photo?tr('Photo prête','Photo ready'):tr('À ajouter','Add a photo');}
  canvas.hidden=!has;canvas.dataset.tool=S.tool;$('photoEmpty').hidden=has;$('photoViewTitle').textContent=viewName(S.view);$('demoFlag').hidden=!has||!S.demo;
  onScreen('viewFace',S.view==='face');onScreen('viewMouth',S.view==='mouth');onScreen('viewUpper',S.view==='upper');onScreen('photoBefore',S.compare==='before');onScreen('photoAfter',S.compare==='after');onScreen('photoCompare',S.compare==='split');onScreen('panPhoto',S.tool==='pan');
@@ -83,7 +90,7 @@ function chooseView(key){S.view=key;S.zoom=1;S.pan=[0,0];S.draft=[];S.tool=S.exp
 function showGallery(on){S.gallery=on;$('photoHome').hidden=on;$('photoGallery').hidden=!on;for(const [id,active]of [['navPhoto',!on],['navGallery',on]])if(active)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');window.scrollTo(0,0);refresh();}
 function renderGallery(){const root=$('scanCards');root.replaceChildren();for(const m of SCAN_LIBRARY){const card=el('article',undefined,'card gallery-card'),img=el('img');img.src='./assets/model-'+m.id+'.webp';img.alt=tr(m.fr,m.en);img.loading='lazy';const body=el('div',undefined,'gallery-info'),name=el('h2',tr(m.fr,m.en)),meta=el('p',tr(...m.kind)+' · CC BY 4.0','kicker'),detail=el('p',tr(...m.detail),'subtle'),source=el('p',m.author+' · '+new Intl.NumberFormat(lang==='fr'?'fr-FR':'en-GB').format(m.triangles)+' triangles','gallery-meta'),links=el('div',undefined,'gallery-links'),open=el('a',tr('Ouvrir en 3D','Open in 3D'),'button primary'),ref=el('a',tr('Source','Source'),'text-link');open.href='./studio.html?model='+m.id;open.target='_blank';open.rel='noopener';ref.href=m.source;ref.target='_blank';ref.rel='noopener noreferrer';links.append(open,ref);body.append(meta,name,detail,source,links);card.append(img,body);root.append(card);}}
 function setExpanded(value){
- S.expanded=value;$('photoWork').classList.toggle('is-expanded',value);document.documentElement.classList.toggle('zoomed',value);for(const node of document.querySelectorAll('.masthead,#photoHome>.intro,.intake,.review,#photoHome>.footer-note'))node.inert=value;
+ S.expanded=value;$('photoWork').classList.toggle('is-expanded',value);document.documentElement.classList.toggle('zoomed',value);for(const node of document.querySelectorAll('.masthead,#photoHome>.intro,.case-progress,.intake,.review,#photoHome>.footer-note'))node.inert=value;
  S.tool=value?'pan':'idle';S.draft=[];refresh();$('expandPhoto').focus({preventScroll:true});
 }
 function applyTrace(){const p=current();if(!p||S.tool!=='trace'||S.busy)return;
@@ -116,7 +123,7 @@ async function demo(){
   const face=demoMask([[363,670],[371,661],[386,662],[397,674],[403,691],[399,704],[388,707],[367,704],[360,699],[360,683]],768,1024);
   const mouth=demoMask([[403,520],[418,520],[431,524],[444,531],[454,541],[456,550],[435,551],[420,550],[408,546],[404,537]],768,1024);
   result.face.edits=[validateEdit({points:face,mode:'shade',shade:'B1',amount:.7,source:null})];result.mouth.edits=[validateEdit({points:mouth,mode:'shape',shade:'A2',amount:.94,source:[.599,.502]})];
-  S.photos={...emptyPhotos(),...result};S.demo=true;resetFields();$('photoAlias').value='DÉMO 01';$('photoTreatment').value='composite';$('photoNotes').value=tr('Exemple fictif : discuter de la forme d’un bord incisif et de la teinte sur deux photos. Examen clinique nécessaire avant toute décision.','Fictional example: discuss an incisal edge and shade using two photos. A clinical examination is needed before any decision.');chooseView('mouth');toast('Cas fictif chargé. Comparez ou ouvrez la vue du visage.','Fictional case loaded. Compare or open the face view.');
+  S.photos={...emptyPhotos(),...result};S.demo=true;resetFields();$('photoAlias').value='DÉMO 01';$('photoTreatment').value='composite';$('photoFee').value='35000';$('photoNotes').value=tr('Exemple fictif : discuter de la forme d’un bord incisif et de la teinte sur deux photos. Examen clinique nécessaire avant toute décision.','Fictional example: discuss an incisal edge and shade using two photos. A clinical examination is needed before any decision.');chooseView('mouth');toast('Cas fictif chargé. Comparez ou ouvrez la vue du visage.','Fictional case loaded. Compare or open the face view.');
  }catch{toast('Le cas de démonstration n’a pas pu être chargé.','The demo case could not load.');}finally{S.busy=false;refresh();}
 }
 function metadata(){const raw=$('photoFee').value,fee=raw===''?null:Number(raw);if(fee!==null&&(!Number.isInteger(fee)||fee<0||fee>100000000))throw new Error('fee');return {alias:$('photoAlias').value.trim(),notes:$('photoNotes').value.trim(),treatment:$('photoTreatment').value,fee,demo:S.demo};}
@@ -135,7 +142,7 @@ function report(){
  let info;try{info=metadata();}catch{toast('Saisissez une estimation entière et positive en FCFA.','Enter a nonnegative whole estimate in FCFA.');return;}
  const root=$('phoneReportBody'),head=el('header',undefined,'report-head'),title=el('h1',tr('Compte rendu de consultation','Consultation summary'));title.id='phoneReportTitle';head.append(el('small','SERP-ZING / '+(S.demo?tr('CAS FICTIF','FICTIONAL CASE'):tr('STUDIO PHOTO','PHOTO STUDIO'))),title);
  const content=el('div',undefined,'report-content'),meta=el('div',undefined,'report-meta'),option=$('photoTreatment').selectedOptions[0].textContent;
- for(const [label,value]of [[tr('Référence','Reference'),info.alias||'—'],[tr('Option discutée','Option discussed'),option],[tr('Estimation indicative','Indicative estimate'),info.fee===null?'—':new Intl.NumberFormat(lang==='fr'?'fr-CM':'en-CM').format(info.fee)+' FCFA']]){const item=el('div');item.append(el('small',label),el('strong',value));meta.append(item);}content.append(meta);
+ for(const [label,value]of [[tr('Référence','Reference'),info.alias||'—'],[tr('Option discutée','Option discussed'),option],[S.demo?tr('Montant fictif','Fictional amount'):tr('Estimation indicative','Indicative estimate'),info.fee===null?'—':new Intl.NumberFormat(lang==='fr'?'fr-CM':'en-CM').format(info.fee)+' FCFA']]){const item=el('div');item.append(el('small',label),el('strong',value));meta.append(item);}content.append(meta);
  for(const key of VIEWS){const p=S.photos[key];if(!p)continue;const section=el('section',undefined,'report-view'),pair=el('div',undefined,'report-pair');section.append(el('h2',viewName(key)));for(const [label,c]of [[tr('Photo originale','Original photo'),p.base],...(p.edits.length?[[tr('Aperçu simulé','Simulated preview'),compose(p)]]:[])]){const figure=el('figure'),img=el('img');img.src=c.toDataURL('image/jpeg',.89);img.alt=label;figure.append(img,el('figcaption',label));pair.append(figure);}section.append(pair);content.append(section);}
  if(info.notes)content.append(el('h2',tr('Motif du choix et points à vérifier','Rationale and points to verify')),el('p',info.notes,'report-notes'));
  content.append(el('p',tr('Aperçu esthétique 2D. Cette simulation ne constitue ni un diagnostic, ni une mesure, ni une validation du traitement ou de l’adaptation prothétique.','2D appearance preview. This simulation is not a diagnosis, measurement, or validation of a treatment or prosthesis fit.'),'report-disclaimer'));
@@ -158,7 +165,13 @@ $('samplePhoto').onclick=()=>{S.tool=S.tool==='sample'?'idle':'sample';S.compare
 $('photoMode').onchange=$('photoShade').onchange=$('photoAmount').oninput=updateEdit;
 $('openPhotoCase').onclick=()=>$('caseFile').click();$('caseFile').onchange=()=>{const file=$('caseFile').files[0];$('caseFile').value='';void openCase(file);};$('savePhotoCase').onclick=saveCase;
 $('clearPhotoCase').onclick=()=>{if(!confirmReplace())return;S.photos=emptyPhotos();S.demo=false;resetFields();chooseView('face');};
-$('makePhotoReport').onclick=report;$('closePhotoReport').onclick=()=>$('phoneReport').close();$('printPhotoReport').onclick=()=>window.print();
+$('captureStep').onclick=()=>$(VIEWS.find(key=>!S.photos[key])?.concat('CameraButton')??(S.view+'CameraButton')).click();
+$('compareStep').onclick=()=>{
+ const key=[S.view,'mouth','face','upper'].find(k=>S.photos[k]?.edits.length)??[S.view,'mouth','face','upper'].find(k=>S.photos[k]);
+ if(!key)return;
+ chooseView(key);const title=$('photoViewTitle');title.scrollIntoView({block:'center'});title.focus({preventScroll:true});
+};
+$('reportStep').onclick=$('makePhotoReport').onclick=report;$('closePhotoReport').onclick=()=>$('phoneReport').close();$('printPhotoReport').onclick=()=>window.print();
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('phoneReport').open&&!$('captureDialog').open){if(S.expanded)setExpanded(false);else if(S.tool!=='idle'){S.tool='idle';S.draft=[];refresh();}}});
 if(globalThis.ResizeObserver)new ResizeObserver(queueDraw).observe(viewport);else window.addEventListener('resize',queueDraw);
 textLanguage();

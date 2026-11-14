@@ -2,6 +2,7 @@ import {VIEWS,cameraConstraints,photoWarnings,stopCamera} from './capture-core.m
 
 export function mountGuidedCamera({get:$,tr,normalizeImage,decodeImage,save,viewName}){
  const dialog=$('captureDialog'),video=$('captureVideo'),still=$('captureStill');
+ const practiceToggle=$('practiceToggle');
  const guide={
   face:['Centrez le visage et gardez le sourire entier dans le cadre.','Center the face and keep the whole smile in frame.'],
   mouth:['Centrez les dents de face et vérifiez que leurs bords sont visibles.','Center the front teeth and check that their edges are visible.'],
@@ -13,7 +14,7 @@ export function mountGuidedCamera({get:$,tr,normalizeImage,decodeImage,save,view
   soft:['Netteté faible : stabilisez le téléphone et vérifiez la mise au point.','Low detail: steady the phone and check focus.'],
   unavailable:['Vérifiez la netteté à l’écran.','Check focus on the preview.']
  };
- let stream=null,view='face',phase='idle',token=0,image=null,flip=false,turn=0,note=null,torch=false,torchBusy=false;
+ let stream=null,view='face',phase='idle',token=0,image=null,flip=false,turn=0,note=null,torch=false,torchBusy=false,practice=false,dim=false;
  function release(){token++;stopCamera(stream);stream=null;video.srcObject=null;torch=false;torchBusy=false;}
  function update(){
   if(!dialog.open)return;
@@ -24,7 +25,13 @@ export function mountGuidedCamera({get:$,tr,normalizeImage,decodeImage,save,view
   $('takePhoto').hidden=phase!=='live';$('takePhoto').disabled=video.readyState<2||video.videoWidth<160||video.videoHeight<160;
   for(const id of ['captureFlip','captureRotate','captureRetake','captureUse'])$(id).hidden=phase!=='review';
   $('captureFlip').setAttribute('aria-pressed',String(flip));
-  $('captureNext').hidden=phase!=='review'||view==='upper';
+  $('captureNext').hidden=phase!=='review'||view==='upper'||practice;
+  $('captureUse').hidden=phase!=='review'||practice;
+  $('capturePractice').hidden=phase==='review'||phase==='live'||phase==='requesting';
+  $('practiceMode').hidden=!practice;
+  $('practiceToggle').hidden=!practice||phase!=='review';
+  $('practiceToggle').textContent=dim?tr('Essayer avec plus de lumière','Try with more light'):tr('Simuler un mauvais éclairage','Simulate poor lighting');
+  if(practice)$('captureRetake').hidden=true;
   $('captureNext').textContent=view==='face'?tr('Utiliser et passer à la bouche','Use and continue to mouth'):tr('Utiliser et passer à l’arcade','Use and continue to upper arch');
   const track=stream?.getVideoTracks()[0];$('captureTorch').hidden=phase!=='live'||!track?.getCapabilities?.()?.torch;
   $('captureTorch').disabled=torchBusy;$('captureTorch').textContent=torch?tr('Éteindre la lampe','Turn light off'):tr('Allumer la lampe','Turn light on');
@@ -32,7 +39,7 @@ export function mountGuidedCamera({get:$,tr,normalizeImage,decodeImage,save,view
  }
  function open(key){
   if(!VIEWS.includes(key))return;
-  release();view=key;phase='idle';note=null;image=null;still.width=still.height=1;flip=false;turn=0;if(!dialog.open)dialog.showModal();update();
+  release();view=key;phase='idle';note=null;image=null;practice=false;dim=false;still.width=still.height=1;flip=false;turn=0;if(!dialog.open)dialog.showModal();update();
  }
  async function start(){
   release();const id=token;image=null;note=null;phase='requesting';update();let opened;
@@ -51,6 +58,7 @@ export function mountGuidedCamera({get:$,tr,normalizeImage,decodeImage,save,view
   if(!image)return;
   const {width:w,height:h}=image;still.width=turn%2?h:w;still.height=turn%2?w:h;
   const g=still.getContext('2d');g.translate(still.width/2,still.height/2);g.scale(flip?-1:1,1);g.rotate(turn*Math.PI/2);g.drawImage(image,-w/2,-h/2);
+  if(practice&&dim){g.setTransform(1,0,0,1,0,0);g.fillStyle='rgba(0,0,0,.85)';g.fillRect(0,0,still.width,still.height);}
   const probe=document.createElement('canvas');probe.width=240;probe.height=160;
   const ctx=probe.getContext('2d',{willReadFrequently:true});ctx.drawImage(still,still.width*.13,still.height*.19,still.width*.74,still.height*.62,0,0,240,160);
   const flags=photoWarnings(ctx.getImageData(0,0,240,160));note=flags.length?[0,1].map(i=>flags.map(f=>messages[f][i]).join(' ')):['Pas d’alerte automatique. Vérifiez le cadrage et la netteté.','No automatic alert. Check framing and focus yourself.'];update();
@@ -64,13 +72,28 @@ export function mountGuidedCamera({get:$,tr,normalizeImage,decodeImage,save,view
  }
  function close(){release();image=null;still.width=still.height=1;phase='idle';if(dialog.open)dialog.close();}
  function accept(next){
-  if(phase!=='review'||!save(view,normalizeImage(still)))return;
+  if(practice||phase!=='review'||!save(view,normalizeImage(still)))return;
   if(!next){close();return;}
-  open(view==='face'?'mouth':'upper');void start();
+  open(view==='face'?'mouth':'upper');
+  $('captureStart').focus();
  }
  $('captureClose').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  window.addEventListener('pagehide',close);
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&dialog.open&&['live','requesting'].includes(phase)){release();phase='idle';note=null;update();}});
+ $('capturePractice').onclick=async()=>{
+  open('upper');phase='requesting';practice=true;update();const id=token;
+  try{
+   const r=await fetch('./assets/model-upper.webp');if(!r.ok)throw new Error('practice-image');
+   const photo=await decodeImage(await r.blob());
+   if(id!==token||!dialog.open)return;
+   dim=true;review(photo.base);
+   practiceToggle.focus();
+  }catch{
+   if(id!==token||!dialog.open)return;
+   practice=false;phase='error';note=['Exemple indisponible.','Practice image unavailable.'];update();
+  }
+ };
+ practiceToggle.onclick=()=>{if(practice&&phase==='review'){dim=!dim;paint();}};
  $('captureStart').onclick=$('captureRetake').onclick=()=>{void start();};
  $('captureFallback').onclick=()=>$(view+'Camera').click();
  $('captureFlip').onclick=()=>{flip=!flip;paint();};$('captureRotate').onclick=()=>{turn=(turn+1)%4;paint();};

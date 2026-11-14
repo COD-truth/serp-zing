@@ -103,3 +103,7 @@ The gallery lists the three existing licensed reference meshes with mesh-derived
 The photo studio accepts a front smile, intraoral close-up and optional upper-arch mirror photo. Live camera capture requests the front camera for the smile and rear camera for the mouth and arch; the phone photo picker is a fallback. The preview supports rotation and horizontal flip. Darkness, clipped highlights and low detail are heuristic prompts to review a still, not validation of dental coverage or shade. The camera stops after capture, on closing, and when leaving a live view.
 
 Use a dental photography mirror with trained staff and the phone outside the mouth. Confirm the reflected orientation. Accepted views are included in the local case and report. Case JSON v2 adds the upper view; old v1 cases still open. This is 2D documentation; the 3D studio still uses its own imported scans or reference models.
+
+## Phone-to-report walkthrough (0.11)
+
+The photo studio has shortcuts for capture, comparison and the patient summary. The fictional consultation shows a clearly marked example amount in FCFA. In the guided camera, the separate practice option uses the licensed rendered upper model and simulates a dark frame so staff can see the retake prompt. A practice image cannot be saved to the case and does not start the camera. Moving to the next real capture waits for an explicit camera start. The 3D studio remains separate.

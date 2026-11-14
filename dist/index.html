@@ -4,7 +4,7 @@
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <meta name="theme-color" content="#102c40"><meta name="description" content="SERP-ZING : consultation dentaire sur photos du téléphone, simulation et compte rendu.">
  <title>SERP-ZING · Consultation photo</title>
- <link rel="icon" href="./assets/favicon.svg?v=0.8"><link rel="stylesheet" href="./assets/phone.css?v=0.10">
+ <link rel="icon" href="./assets/favicon.svg?v=0.8"><link rel="stylesheet" href="./assets/phone.css?v=0.11">
 </head>
 <body>
 <div id="photoApp">
@@ -15,6 +15,11 @@
 </header>
 <main id="photoHome" class="page">
  <section class="intro"><div><p class="kicker" data-en="SERP-ZING / CLINICAL STUDIO">SERP-ZING / STUDIO CLINIQUE</p><h1 data-en="A consultation that starts with a phone.">Une consultation qui commence au téléphone.</h1><p class="lead" data-en="Capture the smile and an intraoral view. Show a visual option and prepare a patient report.">Capturez le sourire et une vue en bouche. Montrez une option visuelle et préparez le compte rendu.</p></div><button id="demoPhoto" class="button primary" data-en="Open demo case">Ouvrir le cas démo</button></section>
+ <nav class="case-progress" aria-label="Progression du dossier" id="caseProgress">
+  <button id="captureStep" type="button"><b data-en="01 · Add photos">01 · Ajouter des photos</b><small id="captureProgress"></small></button>
+  <button id="compareStep" type="button"><b data-en="02 · Compare">02 · Comparer</b><small id="compareProgress"></small></button>
+  <button id="reportStep" type="button"><b data-en="03 · Show the summary">03 · Montrer le compte rendu</b><small id="reportProgress"></small></button>
+ </nav>
  <div class="desk">
   <aside class="intake card"><p class="kicker" data-en="01 / CAPTURE">01 / CAPTURE</p><h2 data-en="Case photos">Photos du dossier</h2><p class="subtle" data-en="Use the phone camera or select a photo. Start with any view.">Utilisez l’appareil photo du téléphone ou choisissez une image. Commencez par la vue de votre choix.</p>
    <section class="capture-card"><img id="faceThumb" alt="" hidden><div><strong data-en="Front smile">Sourire de face</strong><small id="faceStatus"></small></div><div class="capture-actions"><button id="faceCameraButton" class="button" data-en="Guided camera">Caméra guidée</button><button id="faceFileButton" class="button quiet" data-en="Choose photo">Choisir une photo</button></div><input id="faceCamera" type="file" accept="image/*" capture="user" hidden><input id="faceFile" type="file" accept="image/*" hidden></section>
@@ -39,14 +44,15 @@
 <dialog id="captureDialog" class="capture-dialog" aria-labelledby="captureTitle">
  <header><div><p class="kicker" data-en="GUIDED CAPTURE · 2D">CAPTURE GUIDÉE · 2D</p><h2 id="captureTitle"></h2></div><button id="captureClose" class="button" data-en="Close">Fermer</button></header>
  <p id="captureGuide" class="capture-guide"></p>
+ <p id="practiceMode" class="local" hidden data-en="Practice: rendered teaching model. This image stays out of your case.">Exercice : modèle pédagogique rendu. Cette image reste hors de votre dossier.</p>
  <details id="mirrorHelp" class="guide" hidden><summary data-en="Mirror and lighting">Miroir et éclairage</summary><p data-en="Use a dental photography mirror handled by trained staff and reprocessed according to its instructions. Keep the phone outside the mouth. Photograph the reflection in diffuse light, check for fog and glare, and verify left and right before accepting.">Utilisez un miroir de photographie dentaire manipulé par du personnel formé et retraité selon sa notice. Gardez le téléphone hors de la bouche. Photographiez le reflet en lumière diffuse, vérifiez la buée et les reflets, puis confirmez les côtés avant de valider.</p><img src="./assets/model-upper.webp" alt="" loading="lazy"><p class="subtle" data-en="Framing reference: rendered teaching model.">Repère de cadrage : modèle pédagogique rendu.</p></details>
  <div id="captureStage" class="capture-stage" hidden><video id="captureVideo" autoplay playsinline muted hidden></video><canvas id="captureStill" hidden aria-label="Aperçu de la photo"></canvas><div id="captureOverlay" class="capture-overlay" aria-hidden="true" hidden></div></div>
  <p id="captureMessage" class="capture-guide" role="status"></p>
- <div class="capture-controls"><button id="captureStart" class="button primary" data-en="Start live camera">Démarrer la caméra</button><button id="captureFallback" class="button quiet" data-en="Phone camera or photo picker">Caméra du téléphone ou galerie</button><button id="takePhoto" class="button primary" data-en="Take photo" hidden>Prendre la photo</button><button id="captureTorch" class="button" hidden></button><button id="captureRetake" class="button" data-en="Retake" hidden>Reprendre</button><button id="captureFlip" class="button" aria-pressed="false" data-en="Flip left / right" hidden>Inverser gauche / droite</button><button id="captureRotate" class="button" data-en="Rotate 90°" hidden>Pivoter de 90°</button><button id="captureUse" class="button primary" data-en="Use photo" hidden>Utiliser la photo</button><button id="captureNext" class="button" hidden></button></div>
+ <div class="capture-controls"><button id="captureStart" class="button primary" data-en="Start live camera">Démarrer la caméra</button><button id="captureFallback" class="button quiet" data-en="Phone camera or photo picker">Caméra du téléphone ou galerie</button><button id="capturePractice" type="button" class="button" data-en="Practice with a model">S’exercer sur un modèle</button><button id="practiceToggle" type="button" class="button primary" hidden></button><button id="takePhoto" class="button primary" data-en="Take photo" hidden>Prendre la photo</button><button id="captureTorch" class="button" hidden></button><button id="captureRetake" class="button" data-en="Retake" hidden>Reprendre</button><button id="captureFlip" class="button" aria-pressed="false" data-en="Flip left / right" hidden>Inverser gauche / droite</button><button id="captureRotate" class="button" data-en="Rotate 90°" hidden>Pivoter de 90°</button><button id="captureUse" class="button primary" data-en="Use photo" hidden>Utiliser la photo</button><button id="captureNext" class="button" hidden></button></div>
  <p class="footer-note" data-en="Image checks do not verify tooth coverage, true shade or 3D geometry.">Les contrôles d’image ne valident ni les dents visibles, ni la teinte réelle, ni la géométrie 3D.</p>
 </dialog>
 <dialog id="phoneReport" class="report-dialog" aria-labelledby="phoneReportTitle"><div class="report-actions"><button id="closePhotoReport" class="button" data-en="Close">Fermer</button><button id="printPhotoReport" class="button primary" data-en="Print / save PDF">Imprimer / PDF</button></div><article id="phoneReportBody"></article></dialog>
 <div id="photoToast" class="toast" role="status" hidden></div>
-<script type="module" src="./assets/phone.mjs?v=0.10"></script>
+<script type="module" src="./assets/phone.mjs?v=0.11"></script>
 </body>
 </html>
