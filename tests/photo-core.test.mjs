@@ -24,3 +24,41 @@ test('local cases round-trip both view metadata and edits, and reject URLs or un
 test('gallery entries match the three original licensed mesh files and have real thumbnails',async()=>{
  assert.deepEqual(SCAN_LIBRARY.map(m=>m.id),['upper','lower','bridge']);for(const m of SCAN_LIBRARY){const mesh=JSON.parse(await readFile(new URL('../dist/assets/'+m.id+'-scan.json',import.meta.url)));assert.equal(mesh.indices.length/3,m.triangles);assert.equal(mesh.metadata.license,'CC BY 4.0');assert.equal(mesh.metadata.sourceUrl,m.source);assert.ok((await stat(new URL('../dist/assets/model-'+m.id+'.webp',import.meta.url))).size>5000);}
 });
+
+test('photo prosthesis pose uses the photo aspect ratio and rejects invalid placements',async()=>{
+ const {validatePhotoAppliance,photoAppliancePose}=await import('../dist/assets/photo-prosthesis.mjs');
+ const p={type:'bridge',arch:'lower',angle:'front',shade:'A2',a:[.2,.4],b:[.4,.5],scale:1,height:1,rotation:0,opacity:.96};
+ const a=validatePhotoAppliance(p),pose=photoAppliancePose(a,1000,500);
+ assert.ok(Math.abs(pose.x-300)<1e-7);assert.equal(pose.y,225);assert.ok(Math.abs(pose.width-Math.hypot(200,50))<1e-7);
+ assert.throws(()=>validatePhotoAppliance({...p,a:p.b}),/invalid-photo-appliance/);
+ assert.throws(()=>validatePhotoAppliance({...p,type:'__proto__'}),/invalid-photo-appliance/);
+ assert.throws(()=>validatePhotoAppliance({...p,opacity:NaN}),/invalid-photo-appliance/);
+ const file={format:'serp-zing-photo-case',version:3,photos:{mouth:{image:'data:image/jpeg;base64,/9j/2Q==',edits:[],prosthesis:a}},alias:'',notes:'',fee:null,demo:false,treatment:'bridge'};
+ assert.deepEqual(validateCase(JSON.parse(JSON.stringify(file))).photos.mouth.prosthesis,a);
+ assert.equal(validateCase({...file,version:2}).photos.mouth.prosthesis,undefined);
+});
+
+
+test('mesh projection anchors a bridge through the two cervical support points',async()=>{
+ const {bridgeGuidePositions,meshProjection}=await import('../dist/assets/photo-mesh-sprites.mjs');
+ const {PHOTO_MESH_META}=await import('../dist/assets/photo-models/meta.mjs');
+ for(const key of ['crown-upper-front','crown-front','veneer-front']){
+  const m=PHOTO_MESH_META[key],p=meshProjection(m,key.startsWith('veneer')?'veneer':'crown','front');
+  assert.ok(p.y>=m.h*.7&&p.y<m.h,`${key} has an anchor on the visible crown`);
+ }
+ const meta=PHOTO_MESH_META['bridge-front'],p=meshProjection(meta,'bridge','front');
+ assert.equal(meta.marks.length,3);
+ const [a,,b]=meta.marks.map(x=>x.neck);
+ assert.ok(Math.abs(p.x-(a[0]+b[0])/2)<1e-7);assert.ok(Math.abs(p.y-(a[1]+b[1])/2)<1e-7);
+ assert.ok(Math.abs(p.span-Math.hypot(b[0]-a[0],b[1]-a[1]))<1e-7);
+ assert.ok(p.span>0&&p.span<meta.w);assert.notEqual(meshProjection(meta,'bridge','front','center').y,p.y);
+ const {photoAppliancePose,validatePhotoAppliance}=await import('../dist/assets/photo-prosthesis.mjs');
+ const current={type:'bridge',arch:'upper',shade:'A2',angle:'front',a:[.3,.4],b:[.7,.4],scale:1,height:1,rotation:0,opacity:.96,anchor:'gum',offset:6};
+ assert.deepEqual(validatePhotoAppliance(current),current);
+ assert.throws(()=>validatePhotoAppliance({...current,offset:40}),/invalid-photo-appliance/);
+ for(const arch of ['upper','lower']){
+  const model={...current,arch,a:[.2,.31],b:[.6,.44],offset:0,height:1.3},pose=photoAppliancePose(model,1000,600);
+  const anchors=bridgeGuidePositions(model,pose);
+  for(const [i,xy] of [[0,model.a],[2,model.b]])assert.ok(Math.hypot(anchors[i][0]-1000*xy[0],anchors[i][1]-600*xy[1])<1e-7);
+ }
+});

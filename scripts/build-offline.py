@@ -1,0 +1,40 @@
+from pathlib import Path
+from base64 import b64encode
+import re, json
+root=Path(__file__).resolve().parents[1]
+src=root/'dist'; a=src/'assets'
+html=(src/'index.html').read_text();css=(a/'phone.css').read_text()
+asset=lambda n:b64encode((a/n).read_bytes()).decode('ascii')
+body=[]
+for n in ['capture-core','photo-prosthesis','enamel-photo','photo-models/meta','photo-mesh-sprites','bridge-inspection','photo-core','guided-camera','phone']:
+ s=(a/(n+'.mjs')).read_text()
+ s=re.sub(r'^import [^\n]*\n|^export \{[^\n]*\};\n','',s,flags=re.M)
+ s=re.sub(r'^export ', '', s,flags=re.M)
+ if n=='guided-camera':
+  s=s.replace("const r=await fetch('./assets/model-upper.webp');if(!r.ok)throw new Error('practice-image');", "const r={blob:async()=>embeddedPhoto(upperImage)};")
+ if n=='phone':
+  sprites={f.stem:'data:image/webp;base64,'+asset('photo-models/'+f.name) for f in (a/'photo-models').glob('*.webp')}
+  inspection={mode:'data:'+mime+';base64,'+asset(name) for mode,mime,name in [('after','image/webp','ridge-after.webp'),('lifted','image/webp','ridge-lifted.webp'),('section','image/svg+xml','bridge-section.svg')]}
+  assert 'const BRIDGE_INSPECTION_INLINE={};' in s
+  s=s.replace('const BRIDGE_INSPECTION_INLINE={};','const BRIDGE_INSPECTION_INLINE='+json.dumps(inspection,separators=(',',':'))+';')
+  assert len(sprites)==18 and 'const PHOTO_MESH_INLINE={};' in s
+  s=s.replace('const PHOTO_MESH_INLINE={};','const PHOTO_MESH_INLINE='+json.dumps(sprites,separators=(',',':'))+';')
+  s=s.replace("const response=await fetch('./assets/demo-phone.webp');if(!response.ok)throw new Error();const result=await withImage(await response.blob(),", "const result=await withImage(embeddedPhoto(demoImage),")
+  s=s.replace("$('captureStep').onclick=()=>$(VIEWS.find(key=>!S.photos[key])?.concat('CameraButton')??(S.view+'CameraButton')).click();", "$('captureStep').onclick=()=>$(VIEWS.find(key=>!S.photos[key])?.concat('FileButton')??(S.view+'FileButton')).click();")
+  s=s.replace("tr('SERP-ZING · Consultation photo','SERP-ZING · Photo consultation')", "tr('SERP-ZING · Studio photo hors ligne','SERP-ZING · Offline photo studio')")
+ body.append(s)
+html=re.sub(r'<link rel="icon"[^>]*><link rel="stylesheet"[^>]*>',lambda _:'''<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'"><link rel="icon" href="data:,"><style>'''+css+'\n</style>',html,count=1)
+html=html.replace('<html lang="fr">','<html lang="fr" data-offline="true">',1)
+html=html.replace('class="mark" href="./"','class="mark" href="#photoHome"').replace('id="navGallery"','id="navGallery" hidden').replace('id="photoGallery"','id="photoGallery"')
+html=html.replace('data-en="Private workspace">Espace privé','data-en="Offline photo studio">Studio photo hors ligne')
+html=html.replace('data-en="Use the phone camera or select a photo. Start with any view.">Utilisez l’appareil photo du téléphone ou choisissez une image. Commencez par la vue de votre choix.', 'data-en="Take a photo or choose one from your gallery. If the camera does not open, use your phone’s Camera app first. This file includes the photo studio only.">Prenez une photo ou choisissez-la dans la galerie. Si la caméra ne s’ouvre pas, utilisez d’abord l’application Appareil photo du téléphone. Ce fichier contient le studio photo uniquement.')
+for key in ['face','mouth','upper']:html=html.replace(f'id="{key}CameraButton"',f'id="{key}CameraButton" hidden')
+js='(()=>{\n"use strict";\n'+f'const demoImage="{asset("demo-phone.webp")}",upperImage="{asset("model-upper.webp")}";\n'+'function embeddedPhoto(b64){return new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],{type:"image/webp"});}\n'+'\n'.join(body)+'\n})();'
+assert 'fetch(' not in js and '</script' not in js.casefold()
+html=re.sub(r'<script type="module" src="[^\"]+"></script>',lambda _:'<script>'+js+'</script>',html,count=1)
+assert html.count('<script>')==1 and 'connect-src \'none\'' in html
+output=root/'offline/SERP-ZING_Studio_Photo_Hors_Ligne.html'
+output.parent.mkdir(exist_ok=True)
+output.write_text(html,encoding='utf-8')
+print(output)
+

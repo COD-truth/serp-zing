@@ -1,5 +1,5 @@
 import * as THREE from './three.module.js';
-export const LIGHT_PRESETS={clinical:{key:2.3,fill:.8,rim:1.15,ambient:.45,exposure:1},studio:{key:2.5,fill:.5,rim:1.7,ambient:.32,exposure:.96},detail:{key:2.7,fill:.95,rim:.7,ambient:.4,exposure:1.04}};
+export const LIGHT_PRESETS={clinical:{key:2.3,fill:.64,rim:1.05,ambient:.35,exposure:.95},studio:{key:2.5,fill:.48,rim:1.35,ambient:.29,exposure:.92},detail:{key:2.7,fill:.86,rim:.7,ambient:.36,exposure:.99}};
 export function createOptics(scene,renderer){
  const ambient=new THREE.HemisphereLight(0xf5f7ff,0x293a47,.45);scene.add(ambient);const lights=[];
  for(const [pos,color]of [[[45,65,90],0xffeee0],[[-70,10,65],0xd3e6fa],[[25,45,-70],0xf5fbff]]){const light=new THREE.DirectionalLight(color,1);light.position.set(...pos);scene.add(light);lights.push(light);}

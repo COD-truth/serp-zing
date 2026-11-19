@@ -1,4 +1,5 @@
 import {drapeBase} from './tissue-drape.mjs';
+import {shapePonticRidge} from './bridge-ridge.mjs?v=0.19';
 import * as THREE from './three.module.js';
 export const GROUP_TYPES=['bridge','pap','valplast'];
 export const ARCHES={upper:[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28],lower:[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38]};
@@ -32,6 +33,10 @@ export function buildProsthesis(type,targets,ctx,options=defaultProsthesisOption
   const add=(role,g,fdi)=>{g.computeBoundingBox();parts.push({role,geometry:g,...(fdi?{fdi}: {}),...(['tooth','retainer'].includes(role)?{cervix:landmark(fdi).cervixY-ctx.center.y}: {})});};
   for(const fdi of type==='bridge'?span.sites:span.targets)add(type==='bridge'&&!span.targets.includes(fdi)?'retainer':'tooth',ctx.parts.get(fdi).clone(),fdi);
   if(type==='bridge'){
+    if(ctx.ridgeTargets?.length&&ctx.gum)for(const part of parts){if(part.role==='tooth'&&ctx.ridgeTargets.includes(part.fdi)){
+      shapePonticRidge(part.geometry,ctx.gum,point(part.fdi),outward(part.fdi),part.cervix,crownDir);
+      part.cervix=crownDir===1?part.geometry.boundingBox.min.y:part.geometry.boundingBox.max.y;
+    }}
     for(let i=0;i<span.sites.length-1;i++){const a=point(span.sites[i]),b=point(span.sites[i+1]);a.addScaledVector(outward(span.sites[i]),-.8);b.addScaledVector(outward(span.sites[i+1]),-.8);add('connector',pipe([a,a.clone().lerp(b,.5),b],1.35));}
     return {...span,parts};
   }

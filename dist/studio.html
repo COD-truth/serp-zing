@@ -7,7 +7,7 @@
   <title>SERP-ZING · Private studio</title>
   <link rel="icon" href="./assets/favicon.svg?v=0.8" type="image/svg+xml">
   <link rel="stylesheet" href="./assets/style.css?v=0.8">
-  <link rel="stylesheet" href="./assets/clinical.css?v=0.9">
+  <link rel="stylesheet" href="./assets/clinical.css?v=0.20">
   <script type="importmap">{"imports":{"three":"./assets/three.module.js"}}</script>
 </head>
 <body>
@@ -48,12 +48,17 @@
       <input type="range" id="compareSlider" class="compare-slider" min="15" max="85" value="50" aria-label="Before and after comparison divider" hidden>
       <div class="loading" id="loading"><div class="spinner"></div><strong>Preparing the dental scan</strong><span>Loading measured surface geometry…</span></div>
       <div class="empty-error" id="viewerError" hidden></div>
-      <div class="viewer-actions"><button id="viewFront" title="Front view">Front</button><button id="viewOcclusal" title="Occlusal view">Occlusal</button><button id="viewSide" title="Side view">Side</button><button id="focusTooth" title="Inspect selected tooth and adjacent anatomy">Detail</button><button id="fitView" title="Fit scan in view">Fit</button><button id="zoomViewerOut" aria-label="Zoom out">−</button><button id="zoomViewerIn" aria-label="Zoom in">+</button></div>
+      <figure id="ridgeStill" class="ridge-still" hidden>
+        <img id="ridgeStillImage" width="512" height="400" alt="Bridge seated at the gumline">
+        <figcaption><div class="segmented" aria-label="Bridge gumline comparison"><button data-ridge-view="before" type="button" aria-pressed="false">Before</button><button data-ridge-view="after" type="button" aria-pressed="true">In place</button><button data-ridge-view="lifted" type="button" aria-pressed="false">Lifted</button><button data-ridge-view="section" type="button" aria-pressed="false">Cross-section</button></div><span id="ridgeStillCaption">Rendered from the demonstration scan</span></figcaption>
+      </figure>
+      <div class="viewer-actions"><button id="viewFront" title="Front view">Front</button><button id="viewOcclusal" title="Occlusal view">Occlusal</button><button id="viewSide" title="Side view">Side</button><button id="focusTooth" title="Inspect selected tooth and adjacent anatomy">Detail</button><button id="focusGumline" title="Inspect the bridge and gum boundary from the cheek side" hidden>Gumline</button><button id="focusRidgeSection" type="button" title="See the clearance under tooth 46" hidden>Inspect gap</button><button id="fitView" title="Fit scan in view">Fit</button><button id="zoomViewerOut" aria-label="Zoom out">−</button><button id="zoomViewerIn" aria-label="Zoom in">+</button></div>
       <div class="interaction-hint" id="interactionHint"><span>↔ Drag to orbit</span><span>Scroll to zoom</span><span>Click a tooth to select</span></div>
     </div>
     <div class="presentation-estimate"><div><strong id="presentationCount">0 restorations</strong><small id="presentationFeeStatus">Illustrative demo estimate</small></div><strong id="presentationTotal">0 XAF</strong></div>
     <div class="tooth-strip"><div><span class="eyebrow">FDI TOOTH MAP</span><span class="map-note">Select a tooth to preview</span></div><div class="teeth" id="toothMap" aria-label="Tooth selector"></div></div>
     <div class="stage-bottom"><div class="scale-note"><span class="status-dot"></span><span id="stageStatus" role="status" aria-live="polite">Initializing the viewer…</span></div><button id="snapshot" class="text-btn">Save image <span aria-hidden="true">↗</span></button></div>
+    <div id="bridgeMaterialKey" class="bridge-material-key" hidden><span><i class="ceramic-chip"></i><b>Teeth and ceramic</b></span><span><i class="gum-chip"></i><b>Gingiva</b></span><small>45 · support / 46 · pontic / 47 · support</small></div>
     <div class="clinical-note">Visual communication preview. Fit, margins, occlusion and implant positioning require clinical design and verification.</div>
   </section>
   <aside class="inspector">
@@ -121,5 +126,11 @@
 <dialog id="summaryDialog"><button class="dialog-close" id="closeSummary" aria-label="Close summary">×</button><div id="summaryBody" data-no-translate></div><button class="primary-btn" id="printSummary">Print / save PDF</button></dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 </div>
-<script type="module" src="./assets/app.mjs?v=0.9"></script>
+<dialog id="ridgeSectionDialog" class="ridge-section-dialog" aria-labelledby="ridgeSectionTitle">
+ <div><h2 id="ridgeSectionTitle">Clearance under tooth 46</h2><button id="closeRidgeSection" type="button" aria-label="Close section">×</button></div>
+ <nav class="segmented ridge-dialog-views" aria-label="Bridge gumline comparison"><button type="button" data-ridge-view="after" aria-pressed="true">In place</button><button type="button" data-ridge-view="lifted" aria-pressed="false">Lifted</button><button type="button" data-ridge-view="section" aria-pressed="false">Cross-section</button></nav>
+ <img id="ridgeDialogImage" width="512" height="400" alt="Bridge in its normal position above the gum">
+ <p id="ridgeDialogCaption">Rendered from the demonstration scan</p>
+</dialog>
+<script type="module" src="./assets/app.mjs?v=0.20"></script>
 </body></html>

@@ -1,4 +1,5 @@
-import {createOptics} from './optics.mjs?v=0.8';
+import {bindBridgeInspection} from './bridge-inspection.mjs?v=0.20';
+import {createOptics} from './optics.mjs?v=0.17';
 import {defaultConsultation,validateConsultation} from './consultation.mjs?v=0.9';
 import * as THREE from './three.module.js';
 import {OrbitControls} from './vendor/controls/OrbitControls.js';
@@ -8,11 +9,11 @@ import {geometryFromData,geometryData,splitSample,offsetSurface,veneerFromTooth,
 import {parseLocalScan,validateFiles,scanKey} from './scan.mjs';
 import {defaultCrownDesign,oppositeTooth,fitReferenceCrown,reshapeCrown,damageDemoTooth,crownPlacement} from './crown.mjs';
 import {defaultRepairDesign,demoFractureProfile,reconstructEdge,blendRepairMaterial} from './repair.mjs?v=0.8';
-import {ENAMEL_FINISH,enamelMaterial as naturalEnamel,tissueMaterial,paintEnamel,paintRepair,surfaceUV,paintTissue,metalMaterial,applianceMaterial,tissueFinish} from './appearance.mjs?v=0.8';
-import {isGroup,planSpan,treatmentSites,buildProsthesis,defaultProsthesisOptions} from './prosthesis.mjs?v=0.8';
+import {ENAMEL_FINISH,enamelMaterial as naturalEnamel,tissueMaterial,paintEnamel,paintRepair,surfaceUV,paintTissue,metalMaterial,applianceMaterial,tissueFinish} from './appearance.mjs?v=0.17';
+import {isGroup,planSpan,treatmentSites,buildProsthesis,defaultProsthesisOptions} from './prosthesis.mjs?v=0.19';
 import {defaultPlanning} from './planning.mjs?v=0.8';
 import {mountPlanner} from './planner-ui.mjs?v=0.9';
-import {t,translateText} from './i18n.mjs?v=0.9';
+import {t,translateText} from './i18n.mjs?v=0.20';
 import {prepareCaseTemplates,caseDefaults} from './case.mjs?v=0.8';
 
 const $=id=>document.getElementById(id),v=arr=>new THREE.Vector3(...arr);
@@ -52,12 +53,27 @@ function fitView(view=S.view){
   camera.up.set(0,1,0);camera.position.copy(sphere.center).addScaledVector(dir.normalize(),fitDistance);camera.near=Math.max(.05,sphere.radius/200);camera.far=Math.max(2000,fitDistance*15);camera.updateProjectionMatrix();controls.target.copy(sphere.center);controls.minDistance=Math.max(2,sphere.radius*.2);controls.maxDistance=fitDistance*6;controls.update();
   ['Front','Occlusal','Side'].forEach(name=>$('view'+name).classList.toggle('active',name.toLowerCase()===view));
 }
-function focusSelectedTooth(){
+function focusSelectedTooth(gumline=false){
   if(!S.scan)return;modelRoot.updateMatrixWorld(true);let box;const r=activeRestoration(),group=r&&isGroup(r.type),object=r?treatmentRoot.children.find(o=>o.userData.restorationId===r.id):null,spec=S.scan.data?.bridgeCase;
   if(group&&object)box=new THREE.Box3().setFromObject(object);
   else if(S.scan.kind==='sample'){const sites=spec&&spec.targets.includes(S.selected)?[...spec.supports,...spec.targets]:[S.selected];box=new THREE.Box3();for(const fdi of sites){const source=S.scan.originals.get(fdi);if(!source)continue;source.computeBoundingBox();box.union(source.boundingBox);}if(box.isEmpty())return;box.applyMatrix4(modelRoot.matrixWorld);}else{if(!object){toast('Select or add a restoration to inspect its detail.');return;}box=new THREE.Box3().setFromObject(object);}
   const center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()),detailScale=(group||spec?.targets.includes(S.selected)) ? .65 : .85,radius=Math.max(8,Math.max(size.x,size.y,size.z)*detailScale),fov=camera.fov*Math.PI/180,angle=Math.min(fov,2*Math.atan(Math.tan(fov/2)*camera.aspect));
-  const direction=(group||spec?.targets.includes(S.selected))&&S.scan.data?.landmarks[S.selected]?v(S.scan.data.landmarks[S.selected].buccalDirection).add(new THREE.Vector3(0,S.arch==='upper'?-.8:.8,0)):new THREE.Vector3(0,S.arch==='upper'?-.12:.12,1);direction.normalize().transformDirection(modelRoot.matrixWorld);camera.position.copy(center).addScaledVector(direction,radius/Math.sin(angle/2)*1.1);camera.up.set(0,1,0);controls.target.copy(center);controls.update();$('viewport').classList.add('focus-detail');
+  const pitch=(S.arch==='upper'?-1:1)*(gumline===true?.095:.8);
+  const landmark=S.scan.data?.landmarks[r?.fdi??S.selected];
+  const direction=(group||spec?.targets.includes(S.selected))&&landmark?v(landmark.buccalDirection).add(new THREE.Vector3(0,pitch,0)):new THREE.Vector3(0,S.arch==='upper'?-.12:.12,1);
+  if(gumline===true&&landmark){direction.y=pitch;center.y-=.7*(S.arch==='upper'?-1:1);}
+  direction.normalize().transformDirection(modelRoot.matrixWorld);camera.position.copy(center).addScaledVector(direction,radius/Math.sin(angle/2)*(gumline===true?.88:1.1));camera.up.set(0,1,0);controls.target.copy(center);controls.update();$('viewport').classList.add('focus-detail');
+}
+function inspectGumline(){
+ if(!S.scan?.data?.bridgeCase)return;
+ $('isolateProsthesis').checked=false;setCompare('after');focusSelectedTooth(true);
+}
+function showRidgeStill(){
+ const view=bindBridgeInspection({root:$('ridgeStill'),imageKey:'ridgeStillImage',captionKey:'ridgeStillCaption',lookup:$,translate:(fr,en)=>t(en,fr)});
+ $('studioShell').classList.add('ridge-preview-mode');$('caseTitle').textContent='45–46–47 bridge · Gumline';
+ $('viewport').dataset.staticBridge='true';$('ridgeStill').hidden=false;$('bridgeMaterialKey').hidden=false;
+ $('beforeButton').onclick=()=>view.show('before');$('afterButton').onclick=()=>view.show('after');
+ $('splitButton').disabled=true;view.show('after');status('3D unavailable on this device · scan comparison shown');
 }
 function displayMode(treated){
   treatmentRoot.visible=treated;
@@ -120,6 +136,7 @@ function markSite(point){
 }
 function refreshSelection(){
   const groupMode=isGroup(S.type),active=activeRestoration(),scanCase=S.scan?.data?.bridgeCase;
+  const showRidge=!!scanCase; $('focusGumline').hidden=!showRidge;$('bridgeMaterialKey').hidden=!showRidge;$('focusRidgeSection').hidden=!showRidge;
   S.targets=(S.arch==='upper'?UPPER:LOWER).filter(f=>S.targets.includes(f));
   $('fdiSelect').value=S.selected;$('siteBadge').textContent=groupMode?S.targets.length+' missing':'FDI '+S.selected;
   $('addRestoration').textContent=groupMode?(active?'Rebuild ':'Build ')+treatmentName(S.type):S.type==='repair'?'Repair fracture · '+S.selected:S.type==='crown'?'Reconstruct crown · '+S.selected:'+ Add '+S.type+' to tooth '+S.selected;
@@ -169,7 +186,7 @@ function updateCrownDesign(){
 }
 function selectFDI(fdi){if(S.busy)return;S.selected=fdi;if(S.scan?.kind==='local'&&S.arch!==(isUpper(fdi)?'upper':'lower')){S.arch=isUpper(fdi)?'upper':'lower';S.targets=[];}if(isGroup(S.type)){refreshSelection();return;}const existing=S.restorations.find(r=>treatmentSites(r).includes(fdi));if(existing){selectRestoration(existing.id);return;}S.active=null;setTransformFields(defaultTransform());refreshSelection();refreshList();}
 async function prosthesisContext(arch){
-  if(S.scan.kind==='sample')return {parts:S.scan.originals,gum:S.scan.parts.get(0)?.geometry,center:S.scan.center,landmarks:S.scan.data.landmarks,arch,dispose:()=>{}};
+  if(S.scan.kind==='sample')return {parts:S.scan.originals,gum:S.scan.parts.get(0)?.geometry,center:S.scan.center,landmarks:S.scan.data.landmarks,ridgeTargets:S.scan.data.bridgeCase?.targets,arch,dispose:()=>{}};
   const data=await getSample(arch),split=splitSample(data);return {...split,landmarks:data.landmarks,arch,dispose:()=>split.parts.forEach(g=>g.dispose())};
 }
 function serializeProsthesis(built,alignment,origin=null){
@@ -249,7 +266,7 @@ function updateMaterial(){const r=activeRestoration();if(r){r.shade=S.shade;r.ma
 function setTransformFields(t){for(const key of Object.keys(defaultTransform())){$(key).value=t[key];updateTransformOutput(key,t[key]);}}
 function updateTransformOutput(key,value){$(key+'Value').textContent=['width','height','depth'].includes(key)?Math.round(value*100)+'%':key==='rotation'?value+'°':value.toFixed(1);}
 function setCompare(mode){S.compare=mode;['before','after','split'].forEach(name=>$(name+'Button').classList.toggle('active',name===mode));$('beforeLabel').hidden=mode!=='split';$('splitLine').hidden=mode!=='split';$('compareSlider').hidden=mode!=='split';$('viewLabel').textContent=mode==='before'?(S.scan?.data?.bridgeCase?'BEFORE · ORIGINAL INTRAORAL SCAN':S.scan?.kind==='sample'&&Object.values(S.conditions).some(c=>c!=='intact')?'BEFORE · SIMULATED DEMO DAMAGE':'BEFORE · ORIGINAL SURFACE'):'AFTER · RESTORATION PREVIEW';$('viewLabel').style.left=mode==='split'?(S.split*100+3)+'%':'20px';}
-function updateGingiva(){const mesh=S.scan?.kind==='sample'?S.scan.parts.get(0):null;if(mesh){mesh.material.color.set(S.gumColor);tissueFinish(mesh.material,S.gumGloss);}for(const object of treatmentRoot.children)for(const child of object.children)if(['base','flexible'].includes(child.userData.role)){child.material.color.set(S.gumColor);tissueFinish(child.material,S.gumGloss);}$('gumGlossValue').textContent=Math.round(S.gumGloss*100)+'%';$('gumGloss').value=S.gumGloss;for(const button of $('gumOptions').querySelectorAll('button'))button.classList.toggle('active',button.dataset.gum===S.gumColor);}
+function updateGingiva(){$('bridgeMaterialKey').style.setProperty('--legend-gum',S.gumColor);const mesh=S.scan?.kind==='sample'?S.scan.parts.get(0):null;if(mesh){mesh.material.color.set(S.gumColor);tissueFinish(mesh.material,S.gumGloss);}for(const object of treatmentRoot.children)for(const child of object.children)if(['base','flexible'].includes(child.userData.role)){child.material.color.set(S.gumColor);tissueFinish(child.material,S.gumGloss);}$('gumGlossValue').textContent=Math.round(S.gumGloss*100)+'%';$('gumGloss').value=S.gumGloss;for(const button of $('gumOptions').querySelectorAll('button'))button.classList.toggle('active',button.dataset.gum===S.gumColor);}
 function download(blob,name){const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function savePlan(){if(!S.scan)return;try{validateConsultation(S.consultation);}catch(e){error(e.message);return;}const restorationData=S.restorations.map(({id,...rest})=>rest),plan=buildPlan(S.scan,restorationData,modelRoot.quaternion.toArray(),S.gumColor,S.gumGloss,S.conditions,S.planning,S.consultation);download(new Blob([JSON.stringify(plan)],{type:'application/json'}),'serp-zing-plan.json');toast('Plan saved. Reload the same scan before reopening this plan.');}
 async function openPlan(file){
@@ -288,7 +305,9 @@ function bindUI(){
   $('resetTransform').onclick=()=>{const r=activeRestoration();if(r){r.transform=defaultTransform();applyTransform(treatmentRoot.children.find(o=>o.userData.restorationId===r.id),r);}setTransformFields(defaultTransform());};
   $('gumOptions').querySelectorAll('button').forEach(button=>button.onclick=()=>{S.gumColor=button.dataset.gum;updateGingiva();});$('gumGloss').oninput=e=>{S.gumGloss=Number(e.target.value);updateGingiva();};
   ['before','after','split'].forEach(mode=>$(mode+'Button').onclick=()=>setCompare(mode));$('compareSlider').oninput=e=>{S.split=Number(e.target.value)/100;$('splitLine').style.left=S.split*100+'%';$('viewLabel').style.left=(S.split*100+3)+'%';};
-  ['front','occlusal','side'].forEach(view=>$('view'+view[0].toUpperCase()+view.slice(1)).onclick=()=>fitView(view));$('fitView').onclick=()=>fitView();$('focusTooth').onclick=focusSelectedTooth;
+  ['front','occlusal','side'].forEach(view=>$('view'+view[0].toUpperCase()+view.slice(1)).onclick=()=>fitView(view));$('fitView').onclick=()=>fitView();$('focusTooth').onclick=focusSelectedTooth;$('focusGumline').onclick=inspectGumline;
+  const ridgeDialogView=bindBridgeInspection({root:$('ridgeSectionDialog'),imageKey:'ridgeDialogImage',captionKey:'ridgeDialogCaption',lookup:$,translate:(fr,en)=>t(en,fr)});
+  $('focusRidgeSection').onclick=()=>{ridgeDialogView.show('after');$('ridgeSectionDialog').showModal();};$('closeRidgeSection').onclick=()=>$('ridgeSectionDialog').close();
   document.querySelectorAll('[data-axis]').forEach(button=>button.onclick=()=>{if(!S.scan)return;modelRoot.rotateOnWorldAxis({x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0),z:new THREE.Vector3(0,0,1)}[button.dataset.axis],Math.PI/2);fitView('front');});
   $('unitSelect').onchange=()=>{if(S.scan?.kind==='local')toast('Units apply to the next scan import. Reload the scan to change units.');};
   $('scanTint').onchange=e=>{if(!S.scan||S.scan.kind==='sample'||S.scan.hasColor||S.scan.hasTexture)return;const color={neutral:0xc5cbd0,enamel:0xe4d7bd,gingiva:0xc4847e}[e.target.value];S.scan.meshes.forEach(mesh=>{for(const mat of Array.isArray(mesh.material)?mesh.material:[mesh.material])mat.color.set(color);});};
@@ -312,5 +331,5 @@ async function demoCase(kind){
  S.type=kind==='fracture'?'repair':'pap';S.material='composite';S.active=null;S.design=defaultRepairDesign();S.prosthesis=defaultProsthesisOptions();
  if(kind==='partial')gapPreset(true);else{S.selected=11;setDemoCondition(11,'broken');S.targets=[];setCompare('before');refreshSelection();refreshList();focusSelectedTooth();}
 }
-try{bindUI();initViewer();planner=mountPlanner(S,{preview:previewOption,demo:demoCase,capture:captureViews,build:()=>{if(!$('addRestoration').disabled)makeRestoration();else toast(t('Choose a valid site in Design first.','Choisissez d’abord un site valide dans Conception.'));},toast});const model=new URLSearchParams(location.search).get('model');await loadSample(['upper','lower','bridge'].includes(model)?model:'bridge');}catch(e){available=false;$('loading').hidden=true;$('viewerError').hidden=false;$('viewerError').textContent='The 3D viewer could not start. Enable WebGL / hardware acceleration in a current browser, then reload. '+e.message;status('3D viewer unavailable');}
+try{bindUI();initViewer();planner=mountPlanner(S,{preview:previewOption,demo:demoCase,capture:captureViews,build:()=>{if(!$('addRestoration').disabled)makeRestoration();else toast(t('Choose a valid site in Design first.','Choisissez d’abord un site valide dans Conception.'));},toast});const params=new URLSearchParams(location.search),model=params.get('model');await loadSample(['upper','lower','bridge'].includes(model)?model:'bridge');if(model==='bridge'&&['seated','isolated'].includes(params.get('demo'))&&S.scan?.caseId==='bridge'){await makeRestoration();if(S.restorations.length){$('isolateProsthesis').checked=params.get('demo')==='isolated';setCompare('after');if(params.get('demo')==='seated')inspectGumline();}}}catch(e){available=false;$('loading').hidden=true;const requested=new URLSearchParams(location.search).get('model');if((requested===null||requested==='bridge')&&/webgl/i.test(e.message)){showRidgeStill();}else{$('viewerError').hidden=false;$('viewerError').textContent='The 3D viewer could not start. Enable WebGL / hardware acceleration in a current browser, then reload. '+e.message;status('3D viewer unavailable');}}
 window.addEventListener('pagehide',event=>{if(event.persisted)return;cancelAnimationFrame(raf);resizeObserver?.disconnect();S.scan?.disposeUrls?.();controls?.dispose();renderer?.dispose();});

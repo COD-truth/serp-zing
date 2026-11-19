@@ -204,6 +204,30 @@ Tooth selector|Sélecteur dentaire
 Front view|Vue de face
 Occlusal view|Vue occlusale
 Side view|Vue de profil
+Gumline|Limite gingivale
+Cross-section|Coupe
+In place|En place
+Lifted|Soulevé
+Inspect gap|Inspecter le dégagement
+Rendered from the demonstration scan|Rendu du scan de démonstration
+Exploded view: bridge lifted for inspection.|Vue éclatée : bridge soulevé pour l’inspection.
+Ivory: ceramic · Pink: gum · Teal: clearance|Ivoire : céramique · Rose : gencive · Turquoise : dégagement
+Bridge in its normal position above the gum|Bridge dans sa position normale au-dessus de la gencive
+Bridge raised for inspection; the support teeth and gums are visible below|Bridge soulevé pour inspection ; les piliers et la gencive restent visibles
+Missing tooth 46 and the gum ridge|Dent 46 absente et crête gingivale
+See the clearance under tooth 46|Voir le dégagement sous la 46
+Clearance under tooth 46|Dégagement sous la 46
+Close section|Fermer la coupe
+Section through tooth 46 showing the space above the gum|Coupe de la 46 montrant l’espace au-dessus de la gencive
+Tongue side · Clearance under 46 · Cheek side|Côté langue · Dégagement sous la 46 · Côté joue
+The ivory outline is ceramic. The rose outline is gingiva. The teal marker shows the separation in this demo.|Le tracé ivoire indique la céramique. Le tracé rose indique la gencive. Le repère turquoise montre la séparation dans cette démonstration.
+45–46–47 bridge · Gumline|Bridge 45–46–47 · limite gingivale
+3D unavailable on this device · scan comparison shown|3D indisponible sur cet appareil · comparaison du scan affichée
+Bridge gumline comparison|Comparaison de la limite gingivale du bridge
+Inspect the bridge and gum boundary from the cheek side|Examiner le bridge et la limite gingivale côté joue
+Teeth and ceramic|Dents et céramique
+Gingiva|Gencive
+45 · support / 46 · pontic / 47 · support|45 · pilier / 46 · pontique / 47 · pilier
 Inspect selected tooth and adjacent anatomy|Examiner la dent et l’anatomie adjacente
 Fit scan in view|Cadrer le scan
 Light rose|Rose clair

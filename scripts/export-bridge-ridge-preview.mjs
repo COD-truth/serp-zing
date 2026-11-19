@@ -1,0 +1,20 @@
+// Matching before/after camera for the labelled Poseidon3D demo.
+import {readFileSync,writeFileSync} from 'node:fs';
+import * as THREE from '../dist/assets/three.module.js';
+import {geometryData,splitSample} from '../dist/assets/geometry.mjs';
+import {prepareCaseTemplates} from '../dist/assets/case.mjs';
+import {buildProsthesis} from '../dist/assets/prosthesis.mjs';
+const d=JSON.parse(readFileSync(new URL('../dist/assets/bridge-scan.json',import.meta.url)));
+const c=prepareCaseTemplates(d,splitSample(d)),{parts,center}=c,arch='lower',gum=parts.get(0),ridgeTargets=d.bridgeCase.targets;
+const built=buildProsthesis('bridge',ridgeTargets,{...c,arch,gum,ridgeTargets,landmarks:d.landmarks});
+const f=ridgeTargets[0],mid=new THREE.Vector3(...d.landmarks[f].center).sub(center),front=new THREE.Vector3(...d.landmarks[f].buccalDirection).setY(0).normalize();
+const source=(fdis)=>fdis.filter(f=>parts.has(f)).map(f=>({role:'tooth',...geometryData(parts.get(f))}));
+const frame={arch,front:front.toArray(),marks:[{center:mid.toArray(),neck:mid.clone().setY(0).toArray()}],detail:{target:mid.clone().setY(.45).toArray(),width:29,pitch:.095}};
+const base=[{role:'tissue',...geometryData(gum)},...source([43,44,48])];
+const models={'ridge-before':{...frame,parts:[...base,...source([45,47])]},'ridge-after':{...frame,parts:[...base,...built.parts.map(p=>({role:p.role,...geometryData(p.geometry)}))]}};
+const inspection={...frame,detail:{target:mid.clone().setY(1.9).toArray(),width:28,pitch:.19,fill:true}};
+const bridgeParts=built.parts.map(p=>({role:p.role,...geometryData(p.geometry)}));
+models['ridge-after']={...inspection,parts:[...base,...bridgeParts]};
+models['ridge-before']={...inspection,parts:[...base,...source([45,47])]};
+models['ridge-lifted']={...inspection,detail:{...inspection.detail,target:mid.clone().setY(9.9).toArray(),width:39,pitch:.10},parts:[...base,...source([45,47]),...bridgeParts.map(p=>({...p,positions:p.positions.map((n,i)=>i%3===1?n+17.2:n)}))]};
+writeFileSync(process.argv[2],JSON.stringify(models));

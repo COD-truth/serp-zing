@@ -1,6 +1,6 @@
 import * as THREE from './three.module.js';
 import {surfaceRelief,enamelOpticalUV,enamelOptics} from './relief.mjs';
-export const ENAMEL_FINISH={roughness:.2,clearcoat:.72,clearcoatRoughness:.14,transmission:.065,thickness:.8};
+export const ENAMEL_FINISH={roughness:.23,clearcoat:.78,clearcoatRoughness:.105,transmission:.065,thickness:.8};
 const maps=new Map();
 const noise=(x,y,s)=>{const n=Math.sin(x*127.1+y*311.7+s*74.7)*43758.5453;return n-Math.floor(n);};
 function coherent(x,y,s){const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b,f=u*u*(3-2*u),g=v*v*(3-2*v);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(noise(a,b,s),noise(a+1,b,s),f),THREE.MathUtils.lerp(noise(a,b+1,s),noise(a+1,b+1,s),f),g);}
@@ -17,7 +17,7 @@ export function surfaceUV(g){
  if(g.attributes.uv)return g;g.computeBoundingBox();const b=g.boundingBox,p=g.attributes.position,uv=new Float32Array(p.count*2),w=Math.max(1,b.max.x-b.min.x),h=Math.max(1,b.max.y-b.min.y);
  for(let i=0;i<p.count;i++){uv[i*2]=(p.getX(i)-b.min.x)/w;uv[i*2+1]=(p.getY(i)-b.min.y)/h;}g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));return g;
 }
-export function enamelColorAt(base,t){const c=base.clone();c.lerp(new THREE.Color(0xc7a570),Math.pow(1-t,2)*.12);c.lerp(new THREE.Color(0xd6e7ed),THREE.MathUtils.smoothstep(t,.7,1)*.16);return c;}
+export function enamelColorAt(base,t){const c=base.clone();c.lerp(new THREE.Color(0xc29b61),Math.pow(1-t,2)*.23);c.lerp(new THREE.Color(0xc4cdd1),THREE.MathUtils.smoothstep(t,.64,1)*.23);return c;}
 export function enamelColors(g,base,cervix,direction){
  g.computeBoundingBox();const p=g.attributes.position,b=g.boundingBox,tip=direction===1?b.max.y:b.min.y,height=Math.max(.1,direction*(tip-cervix)),width=Math.max(.1,b.max.x-b.min.x),depth=Math.max(.1,b.max.z-b.min.z),colors=new Float32Array(p.count*3),relief=surfaceRelief(g);
  for(let i=0;i<p.count;i++){const t=THREE.MathUtils.clamp(direction*(p.getY(i)-cervix)/height,0,1),c=enamelColorAt(base,t),variation=1+(coherent((p.getX(i)-b.min.x)/width*5,(p.getZ(i)-b.min.z)/depth*5,2)-.5)*.018;c.multiplyScalar(variation*(1-relief[i]*.075));colors.set([c.r,c.g,c.b],i*3);}return colors;

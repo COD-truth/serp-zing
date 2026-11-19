@@ -1,8 +1,9 @@
 import {VIEWS} from './capture-core.mjs';
+import {validatePhotoAppliance} from './photo-prosthesis.mjs?v=0.17';
 export {VIEWS};
 export const SHADES={natural:[222,208,181],A1:[236,222,196],A2:[225,208,178],A3:[213,193,159],B1:[242,233,213]};
 export const TREATMENTS=['discussion','composite','veneers','crown','bridge','partial','implant'];
-export const MAX_EDGE=1800,MAX_IMAGE_BYTES=24*1024*1024,MAX_CASE_BYTES=20*1024*1024;
+export const MAX_EDGE=2560,MAX_IMAGE_BYTES=24*1024*1024,MAX_CASE_BYTES=20*1024*1024;
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function fitPhoto(w,h,W,H,zoom=1,pan=[0,0]){
  const fit=Math.min(W/w,H/h),width=w*fit*zoom,height=h*fit*zoom;
@@ -40,10 +41,11 @@ export function tintPixels(data,shade,amount){
  return data;
 }
 export function validateCase(x){
- if(!x||x.format!=='serp-zing-photo-case'||![1,2].includes(x.version)||!x.photos||!TREATMENTS.includes(x.treatment)||typeof x.alias!=='string'||x.alias.length>80||typeof x.notes!=='string'||x.notes.length>2000||!(x.fee===null||Number.isInteger(x.fee)&&x.fee>=0&&x.fee<=100000000)||typeof x.demo!=='boolean')throw new Error('invalid-case');
+ if(!x||x.format!=='serp-zing-photo-case'||![1,2,3].includes(x.version)||!x.photos||!TREATMENTS.includes(x.treatment)||typeof x.alias!=='string'||x.alias.length>80||typeof x.notes!=='string'||x.notes.length>2000||!(x.fee===null||Number.isInteger(x.fee)&&x.fee>=0&&x.fee<=100000000)||typeof x.demo!=='boolean')throw new Error('invalid-case');
  const photos={};for(const key of x.version===1?VIEWS.slice(0,2):VIEWS){const p=x.photos[key];if(p===null||p===undefined){photos[key]=null;continue;}
   if(typeof p.image!=='string'||p.image.length>6*1024*1024||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(p.image)||!Array.isArray(p.edits)||p.edits.length>24)throw new Error('invalid-case');
   photos[key]={image:p.image,edits:p.edits.map(validateEdit)};
+  if(x.version===3&&p.prosthesis!=null)photos[key].prosthesis=validatePhotoAppliance(p.prosthesis);
  }
  if(!VIEWS.some(key=>photos[key]))throw new Error('invalid-case');
  return {format:x.format,version:x.version,photos,alias:x.alias,notes:x.notes,treatment:x.treatment,fee:x.fee,demo:x.demo};

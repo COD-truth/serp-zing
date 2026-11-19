@@ -25,3 +25,11 @@ Dataset: https://zenodo.org/records/15608906 — **CC BY 4.0**, https://creative
 
 ## Photo demonstration and gallery (0.9)
 `demo-phone.webp` is an original fictional image pair generated with OpenAI image generation for this software demonstration. Prompt: photorealistic two-panel phone capture of a fictional adult Cameroonian woman's frontal smile and intraoral view with a small incisal chip; no real patient, text or logos. The application crops each panel locally and applies a hand-defined visual edit. `model-{upper,lower,bridge}.webp` are orthographic thumbnail renders of the attributed original display meshes above, with simulated surface colors; the same CC BY 4.0 attribution applies.
+
+## Photo prosthesis renders
+
+`photo-models/` contains offline rasterizations of existing SERP-ZING meshes. Bridge and posterior crown use the Poseidon3D assets above (including the derived replacement tooth 46); the partial dentures, clasps and veneer use the attributed typodont and project-generated structures. The cervical cuts, appearances and mesh projection are illustrative. Source mesh export, rendering and packaging are in `scripts/*photo-preview-meshes*`.
+
+The layered enamel variants and the parametric anterior crown were created for SERP-ZING. The displayed models are illustrative.
+
+The cheek-side ridge comparison (`ridge-before.webp`, `ridge-after.webp`) uses the same attributed Poseidon3D scan. The before view preserves the measured missing-46 site. In the after view, the existing replacement template is adapted visually along the ridge, with the source scan and support geometry unchanged. Source export is in `scripts/export-bridge-ridge-preview.mjs`; lighting and view are in `scripts/render-photo-preview-meshes.py`.
