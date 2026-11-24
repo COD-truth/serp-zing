@@ -33,3 +33,10 @@ Dataset: https://zenodo.org/records/15608906 — **CC BY 4.0**, https://creative
 The layered enamel variants and the parametric anterior crown were created for SERP-ZING. The displayed models are illustrative.
 
 The cheek-side ridge comparison (`ridge-before.webp`, `ridge-after.webp`) uses the same attributed Poseidon3D scan. The before view preserves the measured missing-46 site. In the after view, the existing replacement template is adapted visually along the ridge, with the source scan and support geometry unchanged. Source export is in `scripts/export-bridge-ridge-preview.mjs`; lighting and view are in `scripts/render-photo-preview-meshes.py`.
+
+
+## Focused bridge 46 teaching study
+
+The assets in bridge-study/ are explicitly reconstructed teaching models derived from the same CC BY 4.0 Poseidon3D 000099 source above, by Tibor Kubik and Michal Spanel. Source tooth positions and occlusal reference anatomy are retained as inputs. The original bridge-scan.json remains unchanged. Cervical surfaces are regularized, the pontic underside is refined, and a smooth gingival segment, hollow visual retainer shells, connectors and schematic prepared supporting teeth are generated for illustration. The reconstructed tissue and preparation shapes are not measured patient anatomy. This study does not establish internal fit, clinical margins, contact, occlusion, safety or manufacturing suitability.
+
+The twelve computed views and the interactive viewer use the same bridge-study/model.json.gz mesh. Per-image source hashes are retained in bridge-study/views.json. Materials, colors and lights are simulated; no clinical photograph or patient shade is represented. Build, render and packaging scripts are included in scripts/; see docs/BRIDGE_STUDY.md.

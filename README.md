@@ -4,6 +4,10 @@ Private dental consultation and visual simulation MVP commissioned for Dr Zing S
 
 **Current scope:** visual patient communication. Patient-specific prosthesis fit, automatic diagnosis and manufacturing-ready dental CAD are not implemented. Phone photographs support 2D previews; they do not become measured intraoral scans.
 
+## Focused bridge 46 case
+
+Open `dist/case-study.html` through the static server below. This new single-case study provides ceramic A2 before/after comparison, oblique/gumline/occlusal views, bridge-only and lifted inspection, FR/EN, PNG export and optional interactive 3D. Cervical contours, missing gingiva and supporting-tooth preparations are explicitly illustrative reconstructions. The original research scan remains unchanged. See `docs/BRIDGE_STUDY.md` for reproduction and verification limits.
+
 ## Run locally
 
 Requires Python 3 to serve the existing files. No install or build is needed for the application.
@@ -59,7 +63,7 @@ npm test
 node tests/static-check.mjs
 ```
 
-Latest verification: 84 automated tests passed. Tests cover state, geometry and workflows; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
+Latest verification: 88 automated tests passed. Tests cover state, geometry and workflows; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
 
 Rebuild the standalone photo edition with Python 3:
 
@@ -73,4 +77,4 @@ See `dist/assets/ATTRIBUTION.md`, `dist/assets/credits.html` and `dist/assets/ve
 
 This GitHub repository and the deployed Site remain private. GitHub is a source backup; pushing here does not automatically redeploy the Site. `.openai/hosting.json` identifies the existing private deployment and must not be reused to register an unrelated Site.
 
-This synchronization copies deployed source commit `af54b7013a38509a2d56418437950815ca67458e` without changing its runtime files. Repository documentation, the portable offline builder, the offline output and the history bundle are included separately. The broader clinic workspace discussed in the project conversation is a roadmap, not a shipped feature set or an institutional endorsement.
+This synchronization copies deployed source commit `0db6b6a993c8667c421f0d3d614cf3d5297749be` without changing its runtime files. Repository documentation, the portable offline builder, the offline output and the history bundle are included separately. The broader clinic workspace discussed in the project conversation is a roadmap, not a shipped feature set or an institutional endorsement.

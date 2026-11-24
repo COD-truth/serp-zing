@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>SERP-ZING · Bridge 46</title>
+ <meta name="description" content="Une seule étude de cas : un bridge 45–46–47, à comparer et à examiner sous plusieurs angles.">
+ <meta name="theme-color" content="#11262e">
+ <link rel="icon" href="./assets/favicon.svg"><link rel="stylesheet" href="./assets/case-study.css?v=21">
+ <script type="importmap">{"imports":{"three":"./assets/three.module.js"}}</script>
+</head>
+<body>
+ <header class="mast"><a href="./" class="brand"><span class="brand-mark">S</span><span>SERP<span class="aqua">-ZING</span><small data-en="RESTORATION STUDY">ÉTUDE DE RESTAURATION</small></span></a><nav><a href="./" data-en="Photo studio">Studio photo</a><a href="./studio.html?model=bridge" data-en="Source scan">Scan source</a><button id="language" aria-label="Switch to English">EN</button></nav></header>
+ <main>
+  <section class="heading"><div><p class="eyebrow" data-en="ONE CASE · ONE TREATMENT">UN CAS · UN TRAITEMENT</p><h1 data-en="A complete bridge for tooth 46.">Un bridge complet pour la 46.</h1><p class="lead" data-en="Two supporting crowns. One replacement tooth. Examine the contours, the gumline and the connected restoration.">Deux couronnes piliers. Une dent de remplacement. Examinez les contours, la gencive et la continuité du bridge.</p></div><span class="study-label" data-en="Teaching simulation">Simulation pédagogique</span></section>
+  <div class="workspace">
+   <section class="viewer-card" aria-label="Bridge case viewer">
+    <div class="viewer-toolbar"><div class="segmented" id="phaseControls"><button data-phase="before" aria-pressed="false" data-en="Before">Avant</button><button data-phase="after" class="active" aria-pressed="true" data-en="After">Après</button><button data-phase="compare" aria-pressed="false" data-en="Compare">Comparer</button></div><button id="expand" class="quiet" data-en="Enlarge">Agrandir</button></div>
+    <div id="stage" class="stage">
+     <div id="still" class="still"><img id="imageAfter" src="./assets/bridge-study/after-hero-A2.webp" alt="Bridge 45–46–47 en place sur le modèle pédagogique" width="1280" height="960" fetchpriority="high"><img id="imageBefore" src="./assets/bridge-study/before-hero-A2.webp" alt="Modèle pédagogique avec la 46 absente" width="1280" height="960" hidden></div>
+     <div id="canvasHost" class="canvas-host" hidden></div>
+     <div id="pins" class="pins" aria-hidden="true"></div>
+     <div class="stage-top"><span id="viewTitle">APRÈS · BRIDGE EN PLACE</span><span id="quality" data-en="Computed view">Rendu calculé</span></div>
+     <div id="splitLine" class="split-line" hidden><span>↔</span></div>
+     <div class="stage-bottom"><span id="stageHint" data-en="The same model is available in interactive 3D.">Le même modèle est disponible en 3D interactive.</span><button id="exitExpanded" hidden data-en="Close">Fermer</button></div>
+     <p id="loading" class="loading" role="status" hidden></p>
+    </div>
+    <div id="comparisonControl" class="comparison-control" hidden><span data-en="Before">Avant</span><label><span class="sr-only" data-en="Before and after comparison">Comparaison avant et après</span><input id="comparison" type="range" min="0" max="100" value="50"></label><span data-en="After">Après</span></div>
+    <div class="view-row"><span class="control-caption" data-en="ANGLE">ANGLE</span><div class="segmented"><button data-view="hero" class="active" aria-pressed="true" data-en="Oblique">Oblique</button><button data-view="gumline" aria-pressed="false" data-en="Gumline">Gencive</button><button data-view="top" aria-pressed="false" data-en="Occlusal">Occlusale</button></div><button id="activate3D" class="outline" data-en="Manipulate in 3D">Manipuler en 3D</button></div>
+    <div class="tooth-legend"><span><b>45</b><span data-en="Supporting crown">Couronne pilier</span></span><span class="pontic"><b>46</b><span data-en="Replacement tooth">Dent de remplacement</span></span><span><b>47</b><span data-en="Supporting crown">Couronne pilier</span></span></div>
+   </section>
+   <aside>
+    <section class="panel"><p class="eyebrow" data-en="THE CASE">LE CAS</p><h2 data-en="A bounded molar gap">Un espace molaire encadré</h2><p data-en="Tooth 46 is missing in the source scan. Teeth 45 and 47 are present on either side.">La 46 est absente du scan source. Les dents 45 et 47 sont présentes de chaque côté.</p><div class="case-map" aria-label="45, missing 46, 47"><span>45<small data-en="support">pilier</small></span><span class="gap">46<small data-en="pontic">pontique</small></span><span>47<small data-en="support">pilier</small></span></div></section>
+    <section class="panel"><h2 data-en="Inspect the restoration">Examiner la restauration</h2><div class="mode-list"><button data-mode="seated" class="active" aria-pressed="true"><strong data-en="In place">En place</strong><small data-en="Contours and gum integration">Contours et intégration à la gencive</small></button><button data-mode="isolated" aria-pressed="false"><strong data-en="Bridge alone">Bridge seul</strong><small data-en="Three connected units">Trois éléments reliés</small></button><button data-mode="lifted" aria-pressed="false"><strong data-en="Lifted view">Vue soulevée</strong><small data-en="Schematic prepared supporting teeth">Piliers préparés schématiques</small></button></div></section>
+    <section class="panel finish"><p class="eyebrow" data-en="ONE FINISHED OPTION">UNE OPTION FINALISÉE</p><h2 data-en="Ceramic · natural A2">Céramique · A2 naturelle</h2><p data-en="Illustrative shade, with a warmer cervical region, subtle occlusal detail and controlled enamel reflections.">Teinte illustrative, avec un collet plus chaud, un relief occlusal discret et des reflets d’émail contrôlés.</p><button id="exportImage" class="outline full" data-en="Save this view">Enregistrer cette vue</button><p id="status" class="status" role="status"></p></section>
+   </aside>
+  </div>
+  <section class="review-note"><div><h2 data-en="What to inspect">Ce qu’il faut regarder</h2><p data-en="Start at the gumline, then inspect the chewing surface. Lift the bridge to distinguish its supporting crowns, pontic and connectors.">Commencez au niveau de la gencive, puis examinez la surface masticatoire. Soulevez le bridge pour distinguer les couronnes piliers, le pontique et les connecteurs.</p></div><div><h2 data-en="A transparent demonstration">Une démonstration transparente</h2><p data-en="Derived from the licensed Poseidon3D 000099 research scan. Cervical contours, missing tissue and supporting-tooth preparations are reconstructed for illustration. This is not a clinical fit, bite or manufacturing validation.">D’après le scan de recherche Poseidon3D 000099 sous licence. Les contours cervicaux, les tissus manquants et les préparations des piliers sont reconstruits pour l’illustration. Ce modèle ne valide ni l’ajustage clinique, ni l’occlusion, ni la fabrication.</p><a href="./assets/credits.html" data-en="Sources and licences">Sources et licences</a></div></section>
+ </main>
+ <footer>SERP-ZING <span data-en="Private workspace · review this case before extending to other treatments">Espace privé · examinez ce cas avant d’étendre les autres traitements</span></footer>
+ <script type="module" src="./assets/case-study.mjs?v=21"></script>
+</body>
+</html>

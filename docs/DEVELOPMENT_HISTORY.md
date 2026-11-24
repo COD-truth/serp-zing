@@ -107,3 +107,8 @@ Use a dental photography mirror with trained staff and the phone outside the mou
 ## Phone-to-report walkthrough (0.11)
 
 The photo studio has shortcuts for capture, comparison and the patient summary. The fictional consultation shows a clearly marked example amount in FCFA. In the guided camera, the separate practice option uses the licensed rendered upper model and simulates a dark frame so staff can see the retake prompt. A practice image cannot be saved to the case and does not start the camera. Moving to the next real capture waits for an explicit camera start. The 3D studio remains separate.
+
+
+## Focused bridge 46 study
+
+The private case-study.html route isolates one three-unit ceramic bridge for detailed review: before/after comparison, oblique/gumline/occlusal views, isolated and lifted inspection, FR/EN, PNG export and optional live 3D. The photo home page links to this study. The original uncolored research scan is unchanged; the focused teaching model reconstructs cervical contours, missing gingiva and schematic supporting-tooth preparations. These changes are explicitly labelled and are not clinical fit or CAD validation. Runtime images are rendered from the same compressed mesh used by the interactive viewer. Reproduction instructions and verification limits are in docs/BRIDGE_STUDY.md.
