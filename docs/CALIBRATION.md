@@ -93,7 +93,29 @@ python3 scripts/calibrate-cases.py --label shade-tweak --compare baseline
 
 If both photographs of a case have a usable `grey` mark, the tool rescales each photograph's channels, in linear light, so that the grey patch becomes neutral before the tooth colours are compared. A patch is usable when its median colour is neither too dark nor too bright (every channel between 40 and 230). Without the correction, the colour error includes any difference in white balance or exposure between the real photograph and the app's screen. If only one of the two photographs has a usable patch, the case is scored without correction and a note says so. Cases with and without correction are scored side by side, and the CSV has a `grey_applied` column, so mark `grey` on all cases or on none, or the colour numbers are not comparable.
 
-## 6. What the numbers can and cannot tell you
+## 6. A first baseline, from public photographs
+
+Before any clinic cases exist, the app's own colour code (`readEnamelReference` and `adaptEnamelPixels` in `dist/assets/enamel-photo.mjs`, run unmodified in Node on the shipped crown sprites at the default natural shade) was tried on a public set of intraoral photographs with tooth outlines. It is not part of this repository and not from this clinic's patients; it is caries-heavy and mixes cameras. For each of 920 teeth in 124 photographs, the tooth's neighbours were read the way the app reads them (a small square at each neighbour's centre, sized from the tooth's width), the app adapted its sprite to that reading, and the sprite's colour, read back with the same reader, was compared with the real tooth, read with the same square rule at its own centre. Decayed areas were left out of the real tooth's reading. On-screen blending and shadows are not included.
+
+CIEDE2000 against the real tooth, median with a 95 % interval that resamples whole photographs (lower is better; 1.8 is the acceptable limit):
+
+| Colour source | All teeth (920) | Two neighbours (704) | One neighbour (216) |
+| --- | --- | --- | --- |
+| Fixed sprite shade, no matching | 10.52 (10.00 to 11.15) | 10.06 (9.47 to 10.67) | 12.44 (11.69 to 13.25) |
+| Neighbour reading copied as the tooth colour | 4.77 (4.21 to 5.34) | 4.26 (3.88 to 4.85) | 6.87 (6.20 to 7.87) |
+| The app's matching (anterior crown sprite) | 4.78 (4.23 to 5.19) | 4.24 (3.88 to 4.85) | 7.12 (5.95 to 8.24) |
+
+The other crown sprite is within 0.15 of these rows in every column. Teeth within 1.8: 0 to 1 % with the fixed shade, 10 % with the copied neighbour reading, 9 % with the app's matching. The photographs held 1,138 usable tooth outlines; 1,011 had a neighbour inside the image and enough enamel to read, and of those 54 were left out because the app could not read a neighbour and 37 more because the tooth's own centre square was unreadable.
+
+What this says:
+
+- Matching from the neighbours cuts the colour error roughly in half compared with a fixed shade. That is worth having.
+- The app's damping and clamps cost nothing measurable compared with copying the neighbour reading: per tooth, the app's error minus the copy's has a median of −0.08 (95 % interval −0.19 to +0.05). Retuning those constants would gain little on this evidence. Removing the average offset did not help either (median 4.88 against 4.78).
+- Even a straight copy from two neighbours leaves a median of 4.26 here, and only about one tooth in ten is within 1.8. A neighbour is a different tooth, natural shade varies along the arch, and these photographs come from mixed cameras with no colour reference in the frame. A grey card or shade tab in the frame is the one thing the neighbours cannot supply, which is why the protocol in section 2 asks for it.
+
+What it does not say: these are natural teeth compared with their neighbours, not delivered crowns compared with a preview, so they test the matching idea and not this app's accuracy for your patients. An earlier version of the check that read whole teeth, not small squares, gave a similar median (3.8 for the two nearest teeth, interval 3.5 to 4.3). This was a one-off analysis; its scripts are not part of this repository, and the clinic cases in sections 2 to 5 are the repeatable measurement.
+
+## 7. What the numbers can and cannot tell you
 
 - Ten consented cases show whether the preview is roughly right. They are not a clinical validation and are not a basis for claims to other clinics or in marketing.
 - The tool compares photographs. A screenshot of a phone screen and a photograph of a mouth differ in ways that no grey card removes completely, so treat a floor of about one ΔE00 as measurement noise until you have repeated photographs of one unchanged tooth to measure it.
