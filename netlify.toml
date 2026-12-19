@@ -1,0 +1,4 @@
+# The app has no build step: Netlify only has to serve the dist/ folder.
+# (vercel.json does the same for the Vercel project.)
+[build]
+  publish = "dist"
