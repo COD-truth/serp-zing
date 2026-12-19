@@ -22,9 +22,9 @@ test('new bridge follows scan support geometry and all components reopen on its 
 test('bridge cannot skip an unavailable adjacent support in the tooth map',()=>{
   const available=[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37];assert.throws(()=>planSpan('bridge',[45],available.filter(f=>f!==46),'lower'));assert.throws(()=>planSpan('bridge',[47],available.filter(f=>f!==48),'lower'));assert.deepEqual(planSpan('bridge',[46],available,'lower').supports,[47,45]);
 });
-test('only the underside of the demo pontic follows the cheek-side ridge; tongue-side space and supports remain',()=>{
+test('hygienic option keeps a visible sanitary-pontic gap; tongue-side space and supports remain',()=>{
  const c=prepareCaseTemplates(data,splitSample(data)),gum=c.parts.get(0),reference=c.parts.get(46),before=geometryData(reference,true);
- const built=buildProsthesis('bridge',[46],{...c,arch:'lower',landmarks:data.landmarks,gum,ridgeTargets:[46]}),pontic=built.parts.find(p=>p.role==='tooth').geometry;
+ const built=buildProsthesis('bridge',[46],{...c,arch:'lower',landmarks:data.landmarks,gum,ridgeTargets:[46]},{...defaultProsthesisOptions(),pontic:'hygienic'}),pontic=built.parts.find(p=>p.role==='tooth').geometry;
  const l=data.landmarks[46],center=new THREE.Vector3(...l.center).sub(c.center),front=new THREE.Vector3(...l.buccalDirection).setY(0).normalize(),side=new THREE.Vector3(-front.z,0,front.x);
  const tissue=ridgeSurface(gum,1),oldBase=ridgeSurface(reference,-1),newBase=ridgeSurface(pontic,-1);
  for(const [cheek,across]of [[1,0],[2,0],[2,1],[3,0],[3.5,0]]){
@@ -46,4 +46,14 @@ test('only the underside of the demo pontic follows the cheek-side ridge; tongue
  assert.deepEqual(geometryData(reference,true),before);assert.equal(pontic.attributes.position.count,pontic.attributes.normal.count);
  validateGeometryData(geometryData(pontic,true));
  c.parts.forEach(g=>g.dispose());built.parts.forEach(p=>p.geometry.dispose());
+});
+
+test('default pontic is a modified ridge-lap: it sits on the cheek-side tissue and never penetrates it',()=>{
+ const c=prepareCaseTemplates(data,splitSample(data)),gum=c.parts.get(0);
+ const built=buildProsthesis('bridge',[46],{...c,arch:'lower',landmarks:data.landmarks,gum,ridgeTargets:[46]}),pontic=built.parts.find(p=>p.role==='tooth').geometry;
+ const l=data.landmarks[46],center=new THREE.Vector3(...l.center).sub(c.center),front=new THREE.Vector3(...l.buccalDirection).setY(0).normalize();
+ const tissue=ridgeSurface(gum,1),newBase=ridgeSurface(pontic,-1);let n=0,worst=0,low=Infinity;
+ for(let cheek=1;cheek<=4;cheek+=.5){const {x,z}=center.clone().addScaledVector(front,cheek),gap=newBase(x,z)-tissue(x,z);if(Number.isFinite(gap)){n++;worst=Math.max(worst,gap);low=Math.min(low,gap);}}
+ assert.ok(n>=5,'enough contact samples');assert.ok(worst<.45,'cheek-side underside seated, worst gap '+worst.toFixed(2));assert.ok(low>=-.01,'no penetration, lowest '+low.toFixed(3));
+ assert.throws(()=>buildProsthesis('bridge',[46],{...c,arch:'lower',landmarks:data.landmarks,gum,ridgeTargets:[46]},{...defaultProsthesisOptions(),pontic:'floating'}));
 });

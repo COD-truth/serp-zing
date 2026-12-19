@@ -6,7 +6,7 @@ import {gzipSync} from 'node:zlib';
 import * as THREE from '../dist/assets/three.module.js';
 import {splitSample,geometryData} from '../dist/assets/geometry.mjs';
 import {prepareCaseTemplates} from '../dist/assets/case.mjs';
-import {ridgeSurface} from '../dist/assets/bridge-ridge.mjs';
+import {ridgeSurface,shapePonticRidge} from '../dist/assets/bridge-ridge.mjs';
 const root=new URL('../',import.meta.url),data=JSON.parse(readFileSync(new URL('dist/assets/bridge-scan.json',root)));
 const ctx=prepareCaseTemplates(data,splitSample(data)),N=96,R=32;
 const v=a=>new THREE.Vector3(...a),center=f=>v(data.landmarks[f].center).sub(ctx.center);
@@ -99,8 +99,15 @@ function refineBase(g){
   }g=geometry(values,triangles);
  }return g;
 }
-const pontic=teeth.find(p=>p.fdi===46),pc=center(46),p=refineBase(geometry(pontic.positions,pontic.indices)),pos=p.attributes.position;
-for(let i=0;i<pos.count;i++)if(pos.getY(i)<neck(46)+2.0){const y=gumTop(pos.getX(i),pos.getZ(i));if(y!==undefined)pos.setY(i,Math.max(pos.getY(i),y+.08));}
+const pontic=teeth.find(p=>p.fdi===46),pc=center(46),p=refineBase(geometry(pontic.positions,pontic.indices));let pos=p.attributes.position;
+// measure the visible gap under the pontic before/after shaping (mm)
+const gapStats=()=>{let sum=0,n=0,max=0;for(let i=0;i<pos.count;i++)if(pos.getY(i)<neck(46)+2.0){const y=gumTop(pos.getX(i),pos.getZ(i));if(y!==undefined){const d=pos.getY(i)-y;if(d<2.5){sum+=d;n++;max=Math.max(max,d);}}}return {mean:+(sum/n).toFixed(2),max:+max.toFixed(2),n};};
+console.log('pontic gap before',JSON.stringify(gapStats()));
+// same ridge-lap fit as the live studio: the pontic underside is pressed onto the teaching ridge
+shapePonticRidge(p,gumGeometry,center(46),v(data.landmarks[46].buccalDirection).normalize(),neck(46),1,'ridge');
+pos=p.attributes.position;
+for(let pass=0;pass<2;pass++)for(let i=0;i<pos.count;i++){const y=gumTop(pos.getX(i),pos.getZ(i));if(y!==undefined&&pos.getY(i)<y+.12)pos.setY(i,y+.12);}
+pos.needsUpdate=true;console.log('pontic gap after',JSON.stringify(gapStats()));
 p.computeVertexNormals();Object.assign(pontic,geometryData(p,true));
 const connectors=[];
 for(const [a,b]of [[47,46],[46,45]]){

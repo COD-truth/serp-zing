@@ -4,7 +4,7 @@ import {emptyPhotos,photoBlobForDecode} from './capture-core.mjs?v=0.17';
 import {PHOTO_APPLIANCES,validatePhotoAppliance,photoAppliancePose,drawPhotoAppliance} from './photo-prosthesis.mjs?v=0.17';
 import {bridgeGuidePositions,createPhotoMeshRenderer} from './photo-mesh-sprites.mjs?v=0.19';
 import {mountGuidedCamera} from './guided-camera.mjs?v=0.17';
-import {enamelPhotoDetail,readEnamelReference} from './enamel-photo.mjs?v=0.17';
+import {enamelPhotoDetail,readEnamelReference} from './enamel-photo.mjs?v=0.23';
 const $=id=>document.getElementById(id),canvas=$('photoCanvas'),viewport=$('photoViewport');
 const S={photos:emptyPhotos(),view:'face',compare:'before',split:.5,zoom:1,pan:[0,0],tool:'idle',draft:[],selected:null,expanded:false,busy:false,demo:false,gallery:false,applianceStart:null,applianceOutside:'front',bridgeGuides:true};
 let lang='fr',renderFrame=0,rect=null,drag=null,toastTimer;

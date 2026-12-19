@@ -28,7 +28,8 @@ export function ridgeSurface(geometry,direction,bounds){
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 // Presentation clearance on the known demonstration scan. This is not a
 // clinical prescription or a clearance check for an imported patient scan.
-const visualClearance=.72;
+// 'hygienic' keeps a cleansable sanitary-pontic gap; 'ridge' (default) is a modified ridge-lap that sits on the tissue.
+const CLEARANCE={hygienic:.72,ridge:.06};
 
 function refineBasalMesh(geometry,cervix,direction){
  const p=geometry.attributes.position,idx=geometry.index,positions=Array.from(p.array),tris=[],edges=new Map();
@@ -51,7 +52,8 @@ function refineBasalMesh(geometry,cervix,direction){
  geometry.setAttribute('position',new p.constructor(positions,3));geometry.setIndex(tris);
 }
 
-export function shapePonticRidge(geometry,gum,center,buccal,cervix,direction){
+export function shapePonticRidge(geometry,gum,center,buccal,cervix,direction,fit='ridge'){
+ const visualClearance=CLEARANCE[fit]??CLEARANCE.ridge,faceStart=fit==='hygienic'?-1.0:-2.6,faceEnd=fit==='hygienic'?1.1:-.4,buccalEdge=fit==='hygienic'?[4.45,5.55]:[5.5,6.6],neckReach=fit==='hygienic'?[.8,3.1]:[1.6,3.8];
  refineBasalMesh(geometry,cervix,direction);refineBasalMesh(geometry,cervix,direction);
  geometry.computeBoundingBox();const box=geometry.boundingBox,bounds=[box.min.x,box.max.x,box.min.z,box.max.z];
  const tissue=ridgeSurface(gum,direction,bounds),underside=ridgeSurface(geometry,-direction,bounds),p=geometry.attributes.position;
@@ -62,8 +64,8 @@ export function shapePonticRidge(geometry,gum,center,buccal,cervix,direction){
  const displace=new Float32Array(p.count),safe=new Float32Array(p.count),locked=new Uint8Array(p.count);
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),dx=x-center.x,dz=z-center.z,face=dx*bx+dz*bz,across=Math.abs(-dx*bz+dz*bx);
-  const contact=smooth(-1.0,1.1,face)*(1-smooth(4.45,5.55,face))*(1-smooth(2.5,4.65,across));
-  const cervical=1-smooth(.8,3.1,direction*(y-cervix));if(contact*cervical<1e-5)continue;
+  const contact=smooth(faceStart,faceEnd,face)*(1-smooth(buccalEdge[0],buccalEdge[1],face))*(1-smooth(2.5,4.65,across));
+  const cervical=1-smooth(neckReach[0],neckReach[1],direction*(y-cervix));if(contact*cervical<1e-5)continue;
   const ridge=tissue(x,z),base=underside(x,z);if(ridge===undefined||base===undefined)continue;
   const gap=direction*(base-ridge),height=direction*(y-base),relief=visualClearance+.72*(1-contact);
   // Cap each vertex against the actual ridge, independently of smoothing.

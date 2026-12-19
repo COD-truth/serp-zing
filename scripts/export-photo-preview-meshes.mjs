@@ -16,7 +16,23 @@ function trimCervical(g,y,dir){
   const base=positions.length/3;for(const v of clipped)positions.push(...v.toArray());for(let j=1;j+1<clipped.length;j++)indices.push(base,base+j,base+j+1);
  }
  const verts=[],map=new Map(),welded=indices.map(i=>{const v=positions.slice(i*3,i*3+3),k=v.map(x=>Math.round(x*1e5)).join(',');if(!map.has(k)){map.set(k,verts.length/3);verts.push(...v);}return map.get(k);});
- const b=new THREE.BufferGeometry();b.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));b.setIndex(welded);return b;
+ return capOpenLoops(verts,welded);
+}
+// Close every open boundary loop (the flat cervical cut and small scan holes) with a fan to the loop centre, so the underside is solid, not a hollow shell.
+function capOpenLoops(verts,indices){
+ const directed=new Map(),count=new Map(),key=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+ for(let i=0;i<indices.length;i+=3)for(let j=0;j<3;j++){const a=indices[i+j],b=indices[i+(j+1)%3];count.set(key(a,b),(count.get(key(a,b))||0)+1);directed.set(a+'_'+b,[a,b]);}
+ const next=new Map();for(const [k,[a,b]] of directed)if(count.get(key(a,b))===1){if(!next.has(a))next.set(a,[]);next.get(a).push(b);}
+ const used=new Set(),out=[...indices],pts=[...verts];
+ for(const start of [...next.keys()]){
+  if(used.has(start))continue;const loop=[start];used.add(start);let cur=start;
+  for(let n=0;n<5000;n++){const nx=(next.get(cur)||[]).find(v=>v===start||!used.has(v));if(nx===undefined||nx===start)break;loop.push(nx);used.add(nx);cur=nx;}
+  if(loop.length<3||loop.length>2500)continue;
+  const c=[0,0,0];for(const v of loop)for(let k=0;k<3;k++)c[k]+=pts[v*3+k]/loop.length;
+  const ci=pts.length/3;pts.push(...c);
+  for(let i=0;i<loop.length;i++)out.push(loop[(i+1)%loop.length],loop[i],ci);
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setIndex(out);return g;
 }
 const mesh=(role,g)=>({role,...geometryData(g)});
 const group=(s,focus,built)=>({front:outward(s,focus),arch:s.arch,marks:focus.map(f=>{const p=xyz(s,f);return {center:p.toArray(),neck:p.clone().setY(cv(s,f)).toArray()};}),parts:built.parts.map(x=>mesh(x.role,x.fdi&&['retainer','tooth'].includes(x.role)?trimCervical(x.geometry,x.cervix??cv(s,x.fdi),s.arch==='upper'?-1:1):x.geometry))});

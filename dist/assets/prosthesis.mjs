@@ -6,7 +6,7 @@ export const ARCHES={upper:[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28],low
 export function isGroup(type){return GROUP_TYPES.includes(type);}
 export function treatmentSites(r){return r.sites??[r.fdi];}
 export function defaultProsthesisOptions(){return {style:'acrylic',thickness:1.6,flange:3.5};}
-export function validateProsthesisOptions(options){if(!options||!['acrylic','metal'].includes(options.style)||!Number.isFinite(options.thickness)||options.thickness<.8||options.thickness>3||!Number.isFinite(options.flange)||options.flange<1||options.flange>6)throw new Error('Invalid partial-denture appearance settings.');return options;}
+export function validateProsthesisOptions(options){if(!options||!['acrylic','metal'].includes(options.style)||!Number.isFinite(options.thickness)||options.thickness<.8||options.thickness>3||!Number.isFinite(options.flange)||options.flange<1||options.flange>6||(options.pontic!==undefined&&!['ridge','hygienic'].includes(options.pontic)))throw new Error('Invalid partial-denture appearance settings.');return options;}
 export function planSpan(type,targets,available,arch){
   if(!isGroup(type)||!ARCHES[arch])throw new Error('Unknown prosthesis type or arch.');
   const order=ARCHES[arch].filter(f=>available.includes(f)),unique=[...new Set(targets)];if(!unique.length||unique.length!==targets.length||unique.length>12||unique.some(f=>!order.includes(f)))throw new Error('Mark one or more available teeth as missing in the same arch.');
@@ -34,10 +34,10 @@ export function buildProsthesis(type,targets,ctx,options=defaultProsthesisOption
   for(const fdi of type==='bridge'?span.sites:span.targets)add(type==='bridge'&&!span.targets.includes(fdi)?'retainer':'tooth',ctx.parts.get(fdi).clone(),fdi);
   if(type==='bridge'){
     if(ctx.ridgeTargets?.length&&ctx.gum)for(const part of parts){if(part.role==='tooth'&&ctx.ridgeTargets.includes(part.fdi)){
-      shapePonticRidge(part.geometry,ctx.gum,point(part.fdi),outward(part.fdi),part.cervix,crownDir);
+      shapePonticRidge(part.geometry,ctx.gum,point(part.fdi),outward(part.fdi),part.cervix,crownDir,options.pontic==='hygienic'?'hygienic':'ridge');
       part.cervix=crownDir===1?part.geometry.boundingBox.min.y:part.geometry.boundingBox.max.y;
     }}
-    for(let i=0;i<span.sites.length-1;i++){const a=point(span.sites[i]),b=point(span.sites[i+1]);a.addScaledVector(outward(span.sites[i]),-.8);b.addScaledVector(outward(span.sites[i+1]),-.8);add('connector',pipe([a,a.clone().lerp(b,.5),b],1.35));}
+    for(let i=0;i<span.sites.length-1;i++){const a=point(span.sites[i]),b=point(span.sites[i+1]);a.addScaledVector(outward(span.sites[i]),-.3);b.addScaledVector(outward(span.sites[i+1]),-.3);add('connector',pipe([a,a.clone().lerp(b,.5),b],1.9));}
     return {...span,parts};
   }
   const flexible=type==='valplast',metal=!flexible&&options.style==='metal',baseRole=flexible?'flexible':'base';
