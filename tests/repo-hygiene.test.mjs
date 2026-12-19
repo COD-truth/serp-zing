@@ -13,7 +13,7 @@ test('blocks exported cases, raw photographs, scans and key files',()=>{
   assert.ok(checkPath(path).length>0,path+' should be refused');
 });
 test('allows the shipped assets, documentation images and the calibration folder README',()=>{
- for(const path of ['dist/assets/demo-phone.webp','dist/assets/bridge-scan.json','dist/assets/photo-models/crown-front.webp','dist/assets/mock.png','docs/images/flow.png','offline/SERP-ZING_Studio_Photo_Hors_Ligne.html','calibration/cases/README.md','history/serp-zing-original-history.bundle','.env.example','scripts/calibrate_cases.py'])
+ for(const path of ['dist/assets/demo-phone.webp','dist/assets/bridge-scan.json','dist/assets/photo-models/crown-front.webp','dist/assets/mock.png','docs/images/flow.png','offline/SERP-ZING_Studio_Photo_Hors_Ligne.html','calibration/cases/README.md','history/serp-zing-original-history.bundle','.env.example','scripts/calibrate-cases.py'])
   assert.deepEqual(checkPath(path),[],path+' should be allowed');
 });
 test('blocks exported photo cases and credentials by content',()=>{
@@ -26,6 +26,7 @@ test('blocks exported photo cases and credentials by content',()=>{
 test('lets the offline edition and dist embed images, and ignores ordinary text',()=>{
  assert.deepEqual(checkContent('offline/page.html',bytes('<img src="data:image/jpeg;base64,'+'A'.repeat(30000)+'">')),[]);
  assert.deepEqual(checkContent('docs/note.md',bytes('Tooth 46 and the word dossier. ghp_ alone is not a token.')),[]);
+ assert.deepEqual(checkContent('tests/format.test.mjs',bytes('const sample=\'{"format":"serp-zing-photo-case","version":3}\';')),[],'source may name the export format');
  assert.deepEqual(checkContent('dist/assets/x.webp',bytes(fake.github)),[]);
 });
 test('findProblems reports every problem per file and skips unreadable files',()=>{

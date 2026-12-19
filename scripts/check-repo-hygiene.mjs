@@ -55,7 +55,8 @@ export function checkContent(path,bytes){
  const problems=[];
  if(SKIP_CONTENT.test(path)||bytes.length>MAX_SCAN_BYTES)return problems;
  const text=bytes.toString('latin1');
- if(EXPORTED_CASE_CONTENT.test(text.slice(0,4096)))problems.push('is an exported photo case (serp-zing-photo-case)');
+ // Exports are JSON. Source and documentation may name the format without being an export.
+ if(/\.json$/i.test(path)&&EXPORTED_CASE_CONTENT.test(text.slice(0,4096)))problems.push('is an exported photo case (serp-zing-photo-case)');
  if(!DATA_URL_ALLOWED_IN.test(path)&&BIG_PHOTO_DATA_URL.test(text))problems.push('embeds a photograph as a base64 data URL');
  for(const [name,pattern] of SECRETS)if(pattern.test(text))problems.push('contains what looks like a credential: '+name);
  return problems;
