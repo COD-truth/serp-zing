@@ -45,12 +45,18 @@ The bridge ridge adaptation is specific to the labelled demonstration scan. Phot
 | `dist/assets/planning.mjs`, `planner-ui.mjs`, `consultation.mjs` | Options, estimates, notes and reports |
 | `dist/assets/bridge-inspection.mjs` | Shared in-place, lifted and section inspection |
 | `scripts/` | Scan preparation, mesh export, rendering and offline packaging |
-| `tests/` | Geometry, workflow, capture, case validation and static checks |
+| `scripts/calibrate-cases.py` | Measures the app's simulated tooth against the real after photo (colour, size, gum line) |
+| `scripts/check-repo-hygiene.mjs`, `.githooks/pre-commit` | Refuses patient photos, exported cases and credentials before they are committed |
+| `tools/marks-picker.html` | Offline page for marking teeth on a photo; writes the marks files the calibration tool reads |
+| `calibration/cases/` | Where consented, anonymised calibration cases are kept on a clinic computer; never committed |
+| `tests/` | Geometry, workflow, capture, case validation, calibration and repository-hygiene checks |
 | `offline/` | Downloadable standalone photo application |
 | `reference/` | Original ProsthoSmile prototype |
 | `history/` | Recoverable original Sites Git history |
 | `docs/DEVELOPMENT_HISTORY.md` | Earlier implementation notes and limitations |
 | `docs/ROADMAP.md` | Proposed clinic workflow; explicitly not implemented |
+| `docs/CALIBRATION.md` | How to compare the simulation with real after photos, and what that does and does not show |
+| `CONTRIBUTING.md` | Branch and pull-request rules, the patient-data rule, installing the commit hook |
 
 The UI uses HTML/CSS and JavaScript ES modules with vendored Three.js. Asset preparation uses Python and Node.js; the photo rendering script uses Blender. Runtime assets are checked in, so Blender is not needed to run the app.
 
@@ -63,7 +69,20 @@ npm test
 node tests/static-check.mjs
 ```
 
-Latest verification: 88 automated tests passed. Tests cover state, geometry and workflows; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
+Latest verification: 97 automated tests passed. Tests cover state, geometry, workflows, the calibration tool's arithmetic and the repository's patient-data guard; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
+
+The calibration tool needs Python 3 with numpy and Pillow; its tests skip themselves when those are missing.
+
+```sh
+node scripts/check-repo-hygiene.mjs        # no patient data or credentials in tracked files
+python3 scripts/calibrate-cases.py --selftest
+```
+
+## Calibration and patient data
+
+How close the preview colour, size and gum line come to the real result is measured, not assumed: `docs/CALIBRATION.md` describes the protocol (about ten consented, anonymised cases, with a grey card in frame) and how to read the report. Until real cases have been measured, the colour match is a visual aid and nothing more.
+
+Patient photographs, exported case files (`serp-zing-dossier-photo*.json`), scans and keys must never be committed to this repository. `.gitignore` blocks them, `scripts/check-repo-hygiene.mjs` checks every tracked file, and `.githooks/pre-commit` runs the same check before each commit. Turn the hook on once per clone with `git config core.hooksPath .githooks`. See `CONTRIBUTING.md`. Cameroon's Law 2024/017 on personal data applies to clinic photographs; this repository is not legal advice.
 
 Rebuild the standalone photo edition with Python 3:
 
