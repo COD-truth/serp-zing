@@ -1,6 +1,6 @@
 """Render the same teaching meshes used by the interactive case. Blender 4+."""
 from pathlib import Path
-import json,sys,math,gzip,hashlib
+import json,sys,math,gzip,hashlib,os
 import bpy
 from mathutils import Vector,Matrix
 from bpy_extras.object_utils import world_to_camera_view
@@ -18,35 +18,74 @@ def light(name,location,target,power,size,color,shape='DISK',height=1):
  o=bpy.data.objects.new(name,d);bpy.context.collection.objects.link(o);o.location=location;o.rotation_euler=(target-o.location).to_track_quat('-Z','Y').to_euler()
 
 def material(name,kind,shade='A2'):
+ """Layered, physically motivated tooth/gum shader.
+ Enamel: height ramp (neck warmer, edge lighter) + dentin showing through where the crown is thick,
+ translucent grey-blue where it is thin (inside-AO thickness probe), warm stain in fissures (outside AO),
+ perikymata growth lines + stippled micro-surface, broken-up roughness, subsurface scattering."""
  m=bpy.data.materials.new(name);m.use_nodes=True;nodes=m.node_tree.nodes;link=m.node_tree.links.new;n=nodes.get('Principled BSDF')
  tissue=kind=='tissue';dentin=kind=='dentin'
- n.inputs['Roughness'].default_value=.37 if tissue else .32 if dentin else .25
- n.inputs['IOR'].default_value=1.39 if tissue else 1.52;n.inputs['Coat Weight'].default_value=.33 if tissue else .52
- n.inputs['Coat Roughness'].default_value=.22 if tissue else .14
- n.inputs['Subsurface Weight'].default_value=.23 if tissue else .12
- n.inputs['Subsurface Scale'].default_value=.28 if tissue else .18
- n.inputs['Subsurface Radius'].default_value=(1,.38,.22) if tissue else (1,.7,.4)
- n.inputs['Transmission Weight'].default_value=.025 if tissue else .065
+ n.inputs['IOR'].default_value=1.39 if tissue else 1.52;n.inputs['Coat Weight'].default_value=.45 if tissue else .75
+ n.inputs['Coat Roughness'].default_value=.14 if tissue else .05
+ n.inputs['Subsurface Weight'].default_value=.42 if tissue else .0 if dentin else .3
+ n.inputs['Subsurface Scale'].default_value=.55 if tissue else .45
+ n.inputs['Subsurface Radius'].default_value=(1,.30,.17) if tissue else (1,.62,.34)
+ n.inputs['Transmission Weight'].default_value=.03 if tissue else .0 if dentin else .16
+ n.inputs['Specular IOR Level'].default_value=.5 if tissue else .65
  tex=nodes.new('ShaderNodeTexCoord');sep=nodes.new('ShaderNodeSeparateXYZ');link(tex.outputs['Generated'],sep.inputs[0])
- noise=nodes.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=1.4 if tissue else 2.6;noise.inputs['Detail'].default_value=2.7;link(tex.outputs['Object'],noise.inputs['Vector'])
- ramp=nodes.new('ShaderNodeValToRGB');r=ramp.color_ramp
+ def ramp_node(src,stops):
+  r=nodes.new('ShaderNodeValToRGB');cr=r.color_ramp
+  while len(cr.elements)<len(stops):cr.elements.new(.5)
+  for e,(pos,col) in zip(cr.elements,stops):e.position=pos;e.color=col
+  link(src,r.inputs[0]);return r
+ def mix(a,b,fac_out,amount=1.0):
+  x=nodes.new('ShaderNodeMix');x.data_type='RGBA';x.blend_type='MIX';link(fac_out,x.inputs['Factor']);link(a,x.inputs['A']);
+  if isinstance(b,tuple):x.inputs['B'].default_value=b
+  else:link(b,x.inputs['B'])
+  return x
+ def scaled(src,gain):
+  mth=nodes.new('ShaderNodeMath');mth.operation='MULTIPLY';mth.inputs[1].default_value=gain;link(src,mth.inputs[0]);return mth.outputs[0]
+ noise=nodes.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=1.6 if tissue else 2.4;noise.inputs['Detail'].default_value=3.0;link(tex.outputs['Object'],noise.inputs['Vector'])
+ micro=nodes.new('ShaderNodeTexNoise');micro.inputs['Scale'].default_value=42 if tissue else 26;micro.inputs['Detail'].default_value=3;link(tex.outputs['Object'],micro.inputs['Vector'])
  if tissue:
-  r.elements[0].position=.15;r.elements[0].color=(.34,.13,.125,1);r.elements[1].position=.85;r.elements[1].color=(.43,.18,.17,1)
-  link(noise.outputs['Fac'],ramp.inputs[0])
+  base=ramp_node(noise.outputs['Fac'],[(.15,(.36,.135,.13,1)),(.85,(.47,.20,.185,1))])
+  crev=nodes.new('ShaderNodeAmbientOcclusion');crev.inputs['Distance'].default_value=1.6;crev.samples=5
+  dark=ramp_node(crev.outputs['AO'],[(.35,(1,1,1,1)),(.95,(0,0,0,1))])   # 1 in crevices
+  col=mix(base.outputs['Color'],(.17,.035,.04,1),dark.outputs['Color'])
+  col.inputs['Factor'].default_value=1;link(dark.outputs['Color'],col.inputs['Factor'])
+  link(col.outputs['Result'],n.inputs['Base Color'])
+  rough=nodes.new('ShaderNodeMapRange');rough.inputs['To Min'].default_value=.30;rough.inputs['To Max'].default_value=.46;link(micro.outputs['Fac'],rough.inputs['Value']);link(rough.outputs['Result'],n.inputs['Roughness'])
+  bumpsrc=micro.outputs['Fac'];bstr,bdist=.22,.03
  else:
-  tones={'A2':[(.52,.38,.22,1),(.72,.62,.46,1),(.77,.73,.61,1)],'A1':[(.59,.47,.31,1),(.80,.73,.59,1),(.83,.81,.72,1)],'B1':[(.65,.56,.42,1),(.83,.79,.69,1),(.85,.85,.79,1)]}[shade]
+  tones={'A2':[(.50,.31,.13,1),(.80,.65,.40,1),(.90,.85,.71,1)],'A1':[(.62,.49,.32,1),(.87,.80,.64,1),(.90,.88,.80,1)],'B1':[(.68,.58,.44,1),(.89,.85,.74,1),(.91,.91,.85,1)]}[shade]
   if dentin:tones=[(.43,.29,.13,1),(.61,.47,.25,1),(.65,.52,.31,1)]
-  r.elements[0].position=0;r.elements[0].color=tones[0];r.elements[1].position=1;r.elements[1].color=tones[2];r.elements.new(.66).color=tones[1]
-  link(sep.outputs['Y'],ramp.inputs[0])
- link(ramp.outputs['Color'],n.inputs['Base Color'])
- micro=nodes.new('ShaderNodeTexNoise');micro.inputs['Scale'].default_value=9 if tissue else 12;micro.inputs['Detail'].default_value=2;link(tex.outputs['Object'],micro.inputs['Vector'])
- bump=nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.13 if tissue else .08;bump.inputs['Distance'].default_value=.025 if tissue else .009;link(micro.outputs['Fac'],bump.inputs['Height']);link(bump.outputs['Normal'],n.inputs['Normal'])
+  base=ramp_node(sep.outputs['Y'],[(0,tones[0]),(.66,tones[1]),(1,tones[2])])
+  col=base
+  if not dentin:
+   thick=nodes.new('ShaderNodeAmbientOcclusion');thick.inside=True;thick.inputs['Distance'].default_value=1.8;thick.samples=6
+   thick_r=ramp_node(thick.outputs['AO'],[(.30,(0,0,0,1)),(.92,(1,1,1,1))])   # 1 where the crown is thick
+   thin_r=ramp_node(thick.outputs['AO'],[(.12,(1,1,1,1)),(.62,(0,0,0,1))])    # 1 where the enamel is thin
+   col=mix(base.outputs['Color'],(.72,.47,.18,1),scaled(thick_r.outputs['Color'],.36));
+   col=mix(col.outputs['Result'],(.50,.64,.74,1),scaled(thin_r.outputs['Color'],.78))
+   crev=nodes.new('ShaderNodeAmbientOcclusion');crev.inputs['Distance'].default_value=.9;crev.samples=5
+   dark=ramp_node(crev.outputs['AO'],[(.58,(0,0,0,1)),(.98,(1,1,1,1))]);inv=nodes.new('ShaderNodeInvert');link(dark.outputs['Color'],inv.inputs['Color'])
+   col=mix(col.outputs['Result'],(.30,.17,.06,1),scaled(inv.outputs['Color'],.46))
+   # subtle hue/value drift + faint white-spot opacities
+   drift=ramp_node(noise.outputs['Fac'],[(.35,(0,0,0,1)),(.65,(1,1,1,1))])
+   col=mix(col.outputs['Result'],(.95,.84,.60,1),scaled(drift.outputs['Color'],.16))
+  out=col.outputs['Result'] if hasattr(col,'outputs') and 'Result' in col.outputs else col.outputs['Color']
+  link(out,n.inputs['Base Color'])
+  rough=nodes.new('ShaderNodeMapRange');rough.inputs['To Min'].default_value=.10 if not dentin else .30;rough.inputs['To Max'].default_value=.28 if not dentin else .36;link(micro.outputs['Fac'],rough.inputs['Value']);link(rough.outputs['Result'],n.inputs['Roughness'])
+  # perikymata: fine growth lines running around the crown, broken up by noise
+  wave=nodes.new('ShaderNodeTexWave');wave.wave_type='BANDS';wave.bands_direction='Y';wave.inputs['Scale'].default_value=34;wave.inputs['Distortion'].default_value=3.2;wave.inputs['Detail'].default_value=2;wave.inputs['Detail Scale'].default_value=1.4;link(tex.outputs['Generated'],wave.inputs['Vector'])
+  hm=nodes.new('ShaderNodeMix');hm.data_type='FLOAT';hm.inputs['Factor'].default_value=.55;link(wave.outputs['Fac'],hm.inputs['A']);link(micro.outputs['Fac'],hm.inputs['B'])
+  bumpsrc=hm.outputs['Result'];bstr,bdist=.26,.02
+ bump=nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=bstr;bump.inputs['Distance'].default_value=bdist;link(bumpsrc,bump.inputs['Height']);link(bump.outputs['Normal'],n.inputs['Normal'])
  return m
 
 for key in selected:
  mode,view,shade=key.split('-');bpy.ops.wm.read_factory_settings(use_empty=True)
- scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.samples=96 if key=='after-hero-A2' else 64;scene.cycles.use_denoising=False;scene.cycles.max_bounces=7
- scene.render.resolution_x=1280;scene.render.resolution_y=960;scene.render.resolution_percentage=100
+ scene=bpy.context.scene;scene.render.engine='CYCLES';quick=os.environ.get('QUICK')=='1';scene.cycles.samples=24 if quick else (44 if key=='after-hero-A2' else 32);scene.cycles.use_denoising=True;scene.cycles.denoiser='OPENIMAGEDENOISE';scene.cycles.max_bounces=6;scene.cycles.adaptive_threshold=.02;scene.cycles.use_adaptive_sampling=True
+ scene.render.resolution_x=1280;scene.render.resolution_y=960;scene.render.resolution_percentage=50 if quick else 100
  scene.render.film_transparent=False;scene.render.image_settings.file_format='PNG';scene.view_settings.view_transform='AgX'
  scene.world=bpy.data.worlds.new('Clinical environment');scene.world.use_nodes=True;bg=scene.world.node_tree.nodes.get('Background');bg.inputs[0].default_value=(.08,.13,.15,1);bg.inputs[1].default_value=.35
  mats={k:material(k,k,shade if k=='restoration' else 'A2') for k in ['tooth','restoration','tissue','dentin']}

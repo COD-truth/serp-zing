@@ -36,6 +36,44 @@ export function enamelPhotoDetail(data,size){
  return {size,deltas,key};
 }
 
+const smooth01=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+// Natural-looking edges for a front crown/veneer sprite, measured from the sprite's own silhouette:
+// feathered gingival emergence with a faint sulcus shadow, warm neck, translucent cool incisal edge, soft sides.
+export function shapeEdges(data,width,reference){
+ const height=Math.floor(data.length/4/width);if(!width||height<8)return;
+ const top=new Int32Array(width).fill(-1),bottom=new Int32Array(width).fill(-1),left=new Int32Array(height).fill(-1),right=new Int32Array(height).fill(-1);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){if(data[(y*width+x)*4+3]<48)continue;if(top[x]<0)top[x]=y;bottom[x]=y;if(left[y]<0)left[y]=x;right[y]=x;}
+ let minX=width,maxX=0;for(let y=0;y<height;y++){if(left[y]>=0){minX=Math.min(minX,left[y]);maxX=Math.max(maxX,right[y]);}}
+ const span=Math.max(8,maxX-minX);
+ // Global match: move the crown's median luma/chroma onto the neighbouring photographed enamel, keep local shading.
+ let gy=0,grg=0,ggb=0;
+ if(reference){
+  const ys=[],rgs=[],gbs=[];
+  for(let i=0;i<data.length;i+=16){if(data[i+3]<200)continue;ys.push(.2126*data[i]+.7152*data[i+1]+.0722*data[i+2]);rgs.push(data[i]-data[i+1]);gbs.push(data[i+1]-data[i+2]);}
+  if(ys.length>20){const med=a=>a.sort((p,q)=>p-q)[a.length>>1];
+   // the reference median includes specular highlights; aim the crown body at the tooth body, slightly more saturated
+   gy=Math.max(-80,Math.min(20,(reference.y-9-med(ys))*.95));grg=Math.max(-20,Math.min(30,(reference.rg+6-med(rgs))*.95));ggb=Math.max(-25,Math.min(40,(reference.gb+3-med(gbs))*.95));}
+ }
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=(y*width+x)*4,a=data[i+3];if(a===0||top[x]<0)continue;
+  const len=Math.max(6,bottom[x]-top[x]),t=(y-top[x])/len,side=Math.min(x-left[y],right[y]-x)/span;
+  const emerge=smooth01(0,.11,t),sulcus=1-.07*(1-smooth01(0,.2,t)),glass=smooth01(.84,1,t),neck=1-smooth01(0,.5,t);
+  let r=data[i]*sulcus+gy+grg*.66+ggb*.2,g=data[i+1]*sulcus+gy-grg*.34+ggb*.2,b=data[i+2]*sulcus+gy-grg*.34-ggb*.8;
+  if(reference){
+   // Photographed enamel keeps small highlights, not large blown-out patches: compress them relative to the neighbouring tooth,
+   // then pull chroma toward the sampled tooth so the crown reads as the same material under the same light.
+   const yy=.2126*r+.7152*g+.0722*b,lim=reference.y-6+.35*(reference.contrast||40);
+   if(yy>lim){const f=(lim+(yy-lim)*.2)/yy;r*=f;g*=f;b*=f;}
+   const y2=.2126*r+.7152*g+.0722*b,pull=.42;
+   r+=((y2+reference.rg*.66+reference.gb*.2)-r)*pull*.35;g+=((y2-reference.rg*.34+reference.gb*.2)-g)*pull*.35;b+=((y2-reference.rg*.34-reference.gb*.8)-b)*pull*.35;
+  }
+  // warm dentin tone toward the neck, cool grey-blue translucency toward the edge
+  r+=5*neck;g+=1*neck;b-=11*neck;
+  const c=.2*glass;r+=(150-r)*c;g+=(158-g)*c;b+=(162-b)*c;
+  data[i]=Math.max(0,Math.min(255,r));data[i+1]=Math.max(0,Math.min(255,g));data[i+2]=Math.max(0,Math.min(255,b));
+  data[i+3]=Math.round(a*emerge*(1-.32*glass)*smooth01(0,.035,side+.012));
+ }
+}
 export function adaptEnamelPixels(data,reference,correction=[0,0,0],mixed=false,width=0,softMargin=false){
  const pool=[];
  for(let i=0;i<data.length;i+=16){
@@ -63,4 +101,5 @@ export function adaptEnamelPixels(data,reference,correction=[0,0,0],mixed=false,
   }
   for(let k=0;k<3;k++)data[i+k]=enamelByte(data[i+k]+mix*(delta[k]+correction[k]+(y-pivot[0])*(contrast-1))+mask*(grain+margin*(1-k*.15)));
  }
+ if(softMargin&&width)shapeEdges(data,width,reference);
 }

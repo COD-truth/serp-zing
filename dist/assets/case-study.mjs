@@ -87,7 +87,7 @@ async function createViewer(){
   const g=geometryFromData(part);let mat;
   if(part.role==='tissue'){paintTissue(g);mat=tissueMaterial('#b87978');mat.bumpScale=.018;mat.roughness=.39;mat.transmission=.04;}
   else if(part.role==='dentin'){mat=new THREE.MeshPhysicalMaterial({color:0xc5a56e,roughness:.34,clearcoat:.25});}
-  else{const cervix=part.cervix??.125;paintEnamel(g,new THREE.Color(restoration?'#e7d9c0':'#e3d3b6'),cervix,1);mat=enamelMaterial({roughness:restoration?.25:.28,clearcoat:.53,clearcoatRoughness:.14,transmission:.07,bumpScale:.006});}
+  else{const cervix=part.cervix??.125;paintEnamel(g,new THREE.Color(restoration?'#e7d9c0':'#e3d3b6'),cervix,1);mat=enamelMaterial({roughness:restoration?.25:.28,clearcoat:.53,clearcoatRoughness:.14,transmission:.08,bumpScale:.011});}
   const mesh=new THREE.Mesh(g,mat);mesh.castShadow=part.role!=='tissue';mesh.receiveShadow=true;parent.add(mesh);
  };
  add(model.tissue,groups.context);

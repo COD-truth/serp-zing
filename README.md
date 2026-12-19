@@ -22,6 +22,8 @@ Open `http://localhost:8080` for photos or `http://localhost:8080/studio.html` f
 
 To use the standalone photo edition, download `offline/SERP-ZING_Studio_Photo_Hors_Ligne.html` and open it in a browser. It contains its own scripts and images and has network connections disabled. It includes photo previews and bridge demonstration inspection, rather than the interactive 3D scan studio. Some phones require opening downloaded HTML in a browser instead of their file previewer.
 
+For the whole app in one file, open `offline/SERP-ZING_Complet_Hors_Ligne.html` in Chrome. It bundles the photo studio, the bridge case study and the 3D studio, and the links between them work inside the file. To run the app from the folder instead, double-click `LANCER-WINDOWS.bat` (Windows) or run `lancer-mac-linux.sh` (Mac, Linux). They serve `dist/` on `http://localhost:8080` and need Python or Node. On a computer with only Node, the Windows launcher downloads the small `serve` package the first time, which needs internet.
+
 ## What works now
 
 - French/English phone photo capture or import, front/intraoral/upper-arch views, original-versus-preview comparison and local case/report export.
@@ -45,12 +47,14 @@ The bridge ridge adaptation is specific to the labelled demonstration scan. Phot
 | `dist/assets/planning.mjs`, `planner-ui.mjs`, `consultation.mjs` | Options, estimates, notes and reports |
 | `dist/assets/bridge-inspection.mjs` | Shared in-place, lifted and section inspection |
 | `scripts/` | Scan preparation, mesh export, rendering and offline packaging |
+| `scripts/build-single.mjs` | Builds the complete one-file offline edition (needs esbuild in the folder given as its first argument) |
+| `LANCER-WINDOWS.bat`, `lancer-mac-linux.sh` | Launchers that serve `dist/` on localhost:8080 and open the app |
 | `scripts/calibrate-cases.py` | Measures the app's simulated tooth against the real after photo (colour, size, gum line) |
 | `scripts/check-repo-hygiene.mjs`, `.githooks/pre-commit` | Refuses patient photos, exported cases and credentials before they are committed |
 | `tools/marks-picker.html` | Offline page for marking teeth on a photo; writes the marks files the calibration tool reads |
 | `calibration/cases/` | Where consented, anonymised calibration cases are kept on a clinic computer; never committed |
 | `tests/` | Geometry, workflow, capture, case validation, calibration and repository-hygiene checks |
-| `offline/` | Downloadable standalone photo application |
+| `offline/` | Downloadable standalone editions: photo only, and the complete one-file edition |
 | `reference/` | Original ProsthoSmile prototype |
 | `history/` | Recoverable original Sites Git history |
 | `docs/DEVELOPMENT_HISTORY.md` | Earlier implementation notes and limitations |
@@ -69,7 +73,7 @@ npm test
 node tests/static-check.mjs
 ```
 
-Latest verification: 97 automated tests passed. Tests cover state, geometry, workflows, the calibration tool's arithmetic and the repository's patient-data guard; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
+Latest verification: 98 automated tests passed. Tests cover state, geometry, workflows, the calibration tool's arithmetic and the repository's patient-data guard; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
 
 The calibration tool needs Python 3 with numpy and Pillow; its tests skip themselves when those are missing.
 

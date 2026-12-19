@@ -1,5 +1,5 @@
-import {PHOTO_MESH_META} from './photo-models/meta.mjs?v=0.19';
-import {adaptEnamelPixels} from './enamel-photo.mjs?v=0.17';
+import {PHOTO_MESH_META} from './photo-models/meta.mjs?v=0.20';
+import {adaptEnamelPixels} from './enamel-photo.mjs?v=0.23';
 const shadeAdjust={natural:[0,0,0],A1:[8,6,3],A2:[0,0,0],A3:[-7,-10,-13],B1:[11,11,10]};
 const imgs=new Map(), tinted=new Map();
 const modelKey=(type,angle,outside,arch,anatomy)=>`${type==='implant'||type==='crown'?(anatomy==='anterior'?'crown-anterior':arch==='upper'?'crown-upper':'crown'):(type==='partial'||type==='flexible')&&!outside?type+'-mount':type}-${angle}`;
