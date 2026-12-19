@@ -6,10 +6,14 @@ src=root/'dist'; a=src/'assets'
 html=(src/'index.html').read_text();css=(a/'phone.css').read_text()
 asset=lambda n:b64encode((a/n).read_bytes()).decode('ascii')
 body=[]
-for n in ['capture-core','photo-prosthesis','enamel-photo','photo-models/meta','photo-mesh-sprites','bridge-inspection','photo-core','guided-camera','phone']:
+for n in ['edge-repair','capture-core','photo-prosthesis','enamel-photo','photo-models/meta','photo-mesh-sprites','bridge-inspection','photo-core','guided-camera','phone']:
  s=(a/(n+'.mjs')).read_text()
  s=re.sub(r'^import [^\n]*\n|^export \{[^\n]*\};\n','',s,flags=re.M)
  s=re.sub(r'^export ', '', s,flags=re.M)
+ if n=='edge-repair':
+  # Its helpers (clamp, median, dilate...) share names with other modules, so it stays in a scope of its own.
+  assert not re.search(r'^import ',s,flags=re.M)
+  s='const {repairBrokenTooth,repairByEdge,REPAIR_REASONS}=(()=>{\n'+s+'\nreturn {repairBrokenTooth,repairByEdge,REPAIR_REASONS};\n})();'
  if n=='guided-camera':
   s=s.replace("const r=await fetch('./assets/model-upper.webp');if(!r.ok)throw new Error('practice-image');", "const r={blob:async()=>embeddedPhoto(upperImage)};")
  if n=='phone':

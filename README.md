@@ -28,6 +28,7 @@ For the whole app in one file, open `offline/SERP-ZING_Complet_Hors_Ligne.html` 
 
 - French/English phone photo capture or import, front/intraoral/upper-arch views, original-versus-preview comparison and local case/report export.
 - Manually placed visual crown, bridge, implant, veneer, composite, PAP and flexible-partial previews. Photo restorations use mesh-derived transparent renders with adjustable anchors and enamel matching. For front crowns and veneers the matching follows the neighbouring teeth's colour and light from gum to biting edge, so the preview does not look pasted on; this is checked by eye and by unit tests, and has not been measured on clinic cases (see `docs/CALIBRATION.md`, section 6).
+- **Broken-tooth repair.** The dentist taps three points on a chipped front tooth (where the break starts, the corner tip, where it ends) and the studio rebuilds only the missing corner on the real photograph, from the same tooth's own enamel, with a rounded edge. Nothing else in the photo changes and no crown is drawn. It is not automatic: a first automatic version (two taps on the gum line) was measured and dropped because it was right too rarely. On 106 simulated breaks in public photographs the rebuilt part was about 4 to 6 ΔE00 from the real tooth where the broken photo was 16 to 38, and 9 in 100 runs on held-out teeth were refused; it has not been tested on real chipped teeth, and a dentist must check every picture. Numbers, method and limits: `docs/BROKEN_TOOTH_REPAIR.md`.
 - 3D STL/PLY/OBJ/GLB import, licensed reference scans and restoration geometry, tooth selection, material/shade controls, manual placement and saved plans.
 - A known missing-46 demonstration with supports 45 and 47, a connected three-unit bridge, and in-place/lifted/cross-section inspection. The lifted image is an explanatory exploded view.
 - Editable illustrative FCFA estimates and clinician-entered consultation notes/reports. Defaults are example fees, not a Cameroon price survey.
@@ -42,6 +43,7 @@ The bridge ridge adaptation is specific to the labelled demonstration scan. Phot
 | `dist/index.html`, `dist/assets/phone.mjs` | Photo studio and application controls |
 | `dist/assets/guided-camera.mjs`, `capture-core.mjs` | Capture and image-review prompts |
 | `dist/assets/photo-prosthesis.mjs`, `photo-mesh-sprites.mjs`, `enamel-photo.mjs` | Restoration overlays and enamel matching |
+| `dist/assets/edge-repair.mjs` | Broken-tooth repair: rebuilds only the missing corner of a tooth in a photo from three taps (see `docs/BROKEN_TOOTH_REPAIR.md`) |
 | `dist/studio.html`, `dist/assets/app.mjs` | Interactive Three.js scan studio |
 | `dist/assets/repair.mjs`, `crown.mjs`, `prosthesis.mjs`, `bridge-ridge.mjs` | Restoration and demonstration geometry |
 | `dist/assets/planning.mjs`, `planner-ui.mjs`, `consultation.mjs` | Options, estimates, notes and reports |
@@ -73,7 +75,7 @@ npm test
 node tests/static-check.mjs
 ```
 
-Latest verification: 108 automated tests passed. Tests cover state, geometry, workflows, the calibration tool's arithmetic and the repository's patient-data guard; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
+Latest verification: 132 automated tests passed, and the broken-tooth demo and the three-tap flow were run in a real browser on the web app and on both offline files. Tests cover state, geometry, workflows, the calibration tool's arithmetic and the repository's patient-data guard; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
 
 The calibration tool needs Python 3 with numpy and Pillow; its tests skip themselves when those are missing.
 

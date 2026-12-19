@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,stat} from 'node:fs/promises';
-import {fitPhoto,imagePoint,polygonArea,validMask,validateEdit,validateCase,tintPixels,SCAN_LIBRARY} from '../dist/assets/photo-core.mjs';
+import {fitPhoto,imagePoint,polygonArea,validMask,validateEdit,validateCase,validateRepair,tintPixels,SCAN_LIBRARY} from '../dist/assets/photo-core.mjs';
 const mask=[[.32,.42],[.52,.42],[.53,.52],[.33,.51]];
 const edit={mode:'shape',shade:'A2',amount:.8,source:[.5,.48],points:mask};
 const example={format:'serp-zing-photo-case',version:1,photos:{face:{image:'data:image/jpeg;base64,/9j/2Q==',edits:[edit]},mouth:null},treatment:'composite',alias:'P-001',notes:'À vérifier au fauteuil.',fee:35000,demo:false};
@@ -61,4 +61,26 @@ test('mesh projection anchors a bridge through the two cervical support points',
   const anchors=bridgeGuidePositions(model,pose);
   for(const [i,xy] of [[0,model.a],[2,model.b]])assert.ok(Math.hypot(anchors[i][0]-1000*xy[0],anchors[i][1]-600*xy[1])<1e-7);
  }
+});
+
+test('a version 4 case keeps the two repair marks, and rejects marks that cannot be a tooth',()=>{
+ const photo=repair=>({image:'data:image/jpeg;base64,/9j/2Q==',edits:[],repair});
+ const file=repair=>({format:'serp-zing-photo-case',version:4,photos:{mouth:photo(repair)},alias:'',notes:'',fee:null,demo:false,treatment:'composite'});
+ const marks={a:[.528,.388],b:[.665,.388]};
+ assert.deepEqual(validateCase(file(marks)).photos.mouth.repair,marks);
+ assert.equal(validateCase(file(null)).photos.mouth.repair,undefined);
+ assert.equal(validateCase({...file(marks),version:3}).photos.mouth.repair,undefined,'older files never carry a repair');
+ for(const bad of [{a:[.5,.5],b:[.5,.5]},{a:[.5,.5],b:[.505,.5]},{a:[1.2,.5],b:[.6,.5]},{a:[.5,.5]},{a:'x',b:[.6,.5]},{a:[NaN,.5],b:[.6,.5]}])assert.throws(()=>validateCase(file(bad)),/invalid/);
+ assert.throws(()=>validateRepair(null));
+ const copy=validateRepair(marks);copy.a[0]=0;assert.equal(marks.a[0],.528,'the validated marks are a copy');
+});
+
+test('a version 4 case keeps the three taps of a by-hand repair, and rejects taps that cannot outline a corner',()=>{
+ const photo=repair=>({image:'data:image/jpeg;base64,/9j/2Q==',edits:[],repair});
+ const file=repair=>({format:'serp-zing-photo-case',version:4,photos:{mouth:photo(repair)},alias:'',notes:'',fee:null,demo:false,treatment:'composite'});
+ const taps={edge:{p:[.531,.52],tip:[.5617,.5322],q:[.596,.537]}};
+ assert.deepEqual(validateCase(file(taps)).photos.mouth.repair,taps);
+ assert.deepEqual(validateRepair(taps),taps);
+ for(const bad of [{edge:{p:[.5,.5],tip:[.51,.52],q:[.5,.5]}},{edge:{p:[.5,.5],tip:[.51,.52],q:[.502,.5]}},{edge:{p:[1.2,.5],tip:[.5,.52],q:[.6,.5]}},{edge:{p:[.5,.5],q:[.6,.5]}},{edge:{p:[.5,.5],tip:'x',q:[.6,.5]}},{edge:null}])assert.throws(()=>validateCase(file(bad)),/invalid/);
+ const copy=validateRepair(taps);copy.edge.p[0]=0;assert.equal(taps.edge.p[0],.531,'the validated taps are a copy');
 });

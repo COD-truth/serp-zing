@@ -1,12 +1,13 @@
 import {bindBridgeInspection} from './bridge-inspection.mjs?v=0.20';
-import {VIEWS,SHADES,MAX_EDGE,MAX_IMAGE_BYTES,MAX_CASE_BYTES,clamp,fitPhoto,imagePoint,validPoint,validMask,validateCase,validateEdit,tintPixels,SCAN_LIBRARY} from './photo-core.mjs?v=0.17';
+import {VIEWS,SHADES,MAX_EDGE,MAX_IMAGE_BYTES,MAX_CASE_BYTES,clamp,fitPhoto,imagePoint,validPoint,validMask,validateCase,validateEdit,validateRepair,tintPixels,SCAN_LIBRARY} from './photo-core.mjs?v=0.23';
 import {emptyPhotos,photoBlobForDecode} from './capture-core.mjs?v=0.17';
 import {PHOTO_APPLIANCES,validatePhotoAppliance,photoAppliancePose,drawPhotoAppliance} from './photo-prosthesis.mjs?v=0.17';
 import {bridgeGuidePositions,createPhotoMeshRenderer} from './photo-mesh-sprites.mjs?v=0.20';
 import {mountGuidedCamera} from './guided-camera.mjs?v=0.17';
 import {enamelBandLevel,enamelPhotoDetail,readEnamelProfile,readEnamelReference} from './enamel-photo.mjs?v=0.24';
+import {repairBrokenTooth,repairByEdge,REPAIR_REASONS} from './edge-repair.mjs?v=0.23';
 const $=id=>document.getElementById(id),canvas=$('photoCanvas'),viewport=$('photoViewport');
-const S={photos:emptyPhotos(),view:'face',compare:'before',split:.5,zoom:1,pan:[0,0],tool:'idle',draft:[],selected:null,expanded:false,busy:false,demo:false,gallery:false,applianceStart:null,applianceOutside:'front',bridgeGuides:true};
+const S={photos:emptyPhotos(),view:'face',compare:'before',split:.5,zoom:1,pan:[0,0],tool:'idle',draft:[],selected:null,expanded:false,busy:false,demo:false,gallery:false,applianceStart:null,repairEdge:[],applianceOutside:'front',bridgeGuides:true};
 let lang='fr',renderFrame=0,rect=null,drag=null,toastTimer;
 try{lang=localStorage.getItem('prosthosmile-language')==='en'?'en':'fr';}catch{}
 const tr=(fr,en)=>lang==='fr'?fr:en;
@@ -74,7 +75,7 @@ function normalizeImage(image,crop){
  if(!Number.isFinite(cw)||!Number.isFinite(ch)||cw<160||ch<160||w*h>80000000)throw new Error('photo-size');
  const scale=Math.min(1,MAX_EDGE/Math.max(cw,ch)),base=photoCanvas(Math.round(cw*scale),Math.round(ch*scale)),g=base.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,base.width,base.height);g.imageSmoothingQuality='high';g.drawImage(image,x,y,cw,ch,0,0,base.width,base.height);
  const thumb=photoCanvas(180,Math.round(180*base.height/base.width));thumb.getContext('2d').drawImage(base,0,0,thumb.width,thumb.height);
- return {base,thumb:thumb.toDataURL('image/jpeg',.75),edits:[],prosthesis:null,edited:null};
+ return {base,thumb:thumb.toDataURL('image/jpeg',.75),edits:[],prosthesis:null,repair:null,fix:null,edited:null};
 }
 async function withImage(blob,fn){const image=await decodeImage(blob);try{return fn(image);}finally{image.close?.();}}
 function pointsPath(g,points,w,h,ox=0,oy=0,close=true){g.beginPath();points.forEach(([x,y],i)=>g[i?'lineTo':'moveTo'](ox+x*w,oy+y*h));if(close)g.closePath();}
@@ -85,10 +86,23 @@ function shapePatch(g,base,e,box){
  g.globalAlpha=e.amount;g.fillStyle=grad;g.fillRect(x,y,w,h);
  if(src){const sw=Math.min(w*.75,base.width*.045),sh=Math.min(h*.85,base.height*.032),sx=clamp(src[0]*base.width-sw/2,0,base.width-sw),sy=clamp(src[1]*base.height-sh/2,0,base.height-sh);g.globalAlpha=e.amount*.34;g.drawImage(base,sx,sy,sw,sh,x,y,w,h);}
 }
-const hasPreview=p=>!!(p?.prosthesis||p?.edits.length);
+const hasPreview=p=>!!(p?.prosthesis||p?.edits.length||p?.repair);
+// Rebuilds only the broken part of one tooth from the tooth's own enamel (edge-repair.mjs). The dentist taps three points on the
+// missing edge (start of the break, corner tip, end of the break); a saved case may also hold the older two gum-line marks.
+// The answer is kept with the photo and recomputed only when the marks or the photo change.
+function repairFor(p){
+ if(!p?.repair)return null;
+ const r=p.repair,key=r.edge?'e|'+[r.edge.p,r.edge.tip,r.edge.q].join('|'):r.a.join(',')+'|'+r.b.join(',');
+ if(p.fix?.key===key)return p.fix;
+ const {base}=p,image=base.getContext('2d',{willReadFrequently:true}).getImageData(0,0,base.width,base.height);
+ let result;try{result=r.edge?repairByEdge(image,r.edge):repairBrokenTooth(image,r);}catch{result={ok:false,reason:r.edge?'edge-invalid':'tooth-shape'};}
+ return p.fix={key,...result};
+}
+const repairMessage=reason=>REPAIR_REASONS[reason]??REPAIR_REASONS['tooth-shape'];
 function compose(p){
  if(!hasPreview(p))return p.base;if(p.edited)return p.edited;
  const {base}=p,c=photoCanvas(base.width,base.height),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(base,0,0);
+ const fix=repairFor(p);if(fix?.ok)g.putImageData(new ImageData(fix.patch.data,fix.patch.width,fix.patch.height),fix.patch.x,fix.patch.y);
  for(const e of p.edits){
   if(!e.amount)continue;
   const xs=e.points.map(v=>v[0]*c.width),ys=e.points.map(v=>v[1]*c.height),x=Math.floor(Math.min(...xs)),y=Math.floor(Math.min(...ys)),w=Math.min(c.width-x,Math.max(1,Math.ceil(Math.max(...xs))-x)),h=Math.min(c.height-y,Math.max(1,Math.ceil(Math.max(...ys))-y));if(w<1||h<1)continue;
@@ -109,6 +123,7 @@ function draw(){
  if(S.compare==='split'){g.save();g.beginPath();g.rect(W*S.split,0,W*(1-S.split),H);g.clip();g.drawImage(compose(p),x,y,width,height);g.restore();}
  if(S.bridgeGuides&&p.prosthesis?.type==='bridge'&&p.prosthesis.anchor==='gum'&&S.compare==='after'&&S.tool!=='prosthesis')drawBridgeGuides(g,p.prosthesis,{x,y,width,height},W,H);
  if(S.tool==='prosthesis'&&S.applianceStart){const [u,v]=S.applianceStart;g.save();g.beginPath();g.arc(x+u*width,y+v*height,8,0,Math.PI*2);g.fillStyle='#0d7e79';g.fill();g.lineWidth=2;g.strokeStyle='#bafff1';g.stroke();g.restore();}
+ if(S.tool==='repair'&&S.repairEdge.length){g.save();if(S.repairEdge.length>1){g.beginPath();for(const [i,[u,v]] of S.repairEdge.entries()){if(i)g.lineTo(x+u*width,y+v*height);else g.moveTo(x+u*width,y+v*height);}g.lineWidth=2;g.setLineDash([5,4]);g.strokeStyle='#bafff1';g.stroke();g.setLineDash([]);}g.font='700 10px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';for(const [i,[u,v]] of S.repairEdge.entries()){g.beginPath();g.arc(x+u*width,y+v*height,8,0,Math.PI*2);g.fillStyle='#0d7e79';g.fill();g.lineWidth=2;g.strokeStyle='#bafff1';g.stroke();g.fillStyle='#ffffff';g.fillText(String(i+1),x+u*width,y+v*height+.5);}g.restore();}
  if(S.tool==='enamel'&&p.prosthesis?.enamelPoint){const [u,v]=p.prosthesis.enamelPoint;g.save();g.beginPath();g.arc(x+u*width,y+v*height,8,0,Math.PI*2);g.lineWidth=2;g.strokeStyle='#a1fff1';g.stroke();g.restore();}
  if(S.tool==='trace'&&S.draft.length){g.save();pointsPath(g,S.draft,width,height,x,y,false);g.strokeStyle='#a1fff1';g.lineWidth=2.4;g.stroke();for(const [i,[u,v]]of S.draft.entries()){g.beginPath();g.arc(x+u*width,y+v*height,i===0?5:3,0,Math.PI*2);g.fillStyle='#e0fff9';g.fill();}g.restore();}
 }
@@ -169,6 +184,22 @@ function updateAppliance(){
  const p=current(),fields=applianceFields();if(p?.prosthesis){if(p.prosthesis.type!==fields.type){S.compare='before';S.tool='idle';S.applianceStart=null;}else{if(!p.prosthesis.anchor)delete fields.offset;p.prosthesis=validatePhotoAppliance({...p.prosthesis,...fields});p.edited=null;S.compare='after';$('photoTreatment').value=PHOTO_APPLIANCES[p.prosthesis.type].report;}}
  refresh();
 }
+// Three taps on the missing edge: where the break starts, the corner tip as it should be, where the break ends.
+// Then only the missing part is rebuilt from the tooth's own enamel.
+async function placeRepairPoint(p,point){
+ if(!p)return;
+ S.repairEdge.push(point);
+ if(S.repairEdge.length<3){refresh();return;}
+ const [start,tip,end]=S.repairEdge;S.repairEdge=[];
+ let repair;try{repair=validateRepair({edge:{p:start,tip,q:end}});}catch{toast('Placez les trois repères plus loin les uns des autres : début de la cassure, pointe du coin, fin de la cassure.','Place the three marks further apart: start of the break, corner tip, end of the break.');refresh();return;}
+ S.busy=true;refresh();
+ await new Promise(done=>setTimeout(done,30));
+ p.repair=repair;p.fix=null;p.edited=null;const fix=repairFor(p);
+ S.busy=false;S.tool='idle';
+ if(fix.ok){S.compare='after';toast('Partie cassée reconstruite à partir de l’émail de cette dent.','Broken part rebuilt from this tooth’s own enamel.');}
+ else{p.repair=null;p.fix=null;S.compare=hasPreview(p)?'after':'before';toast(...repairMessage(fix.reason));}
+ refresh();
+}
 function placeAppliancePoint(p,point){
  if(!S.applianceStart){S.applianceStart=point;refresh();return;}
  let model;try{const fields=applianceFields();model=validatePhotoAppliance({...fields,anchor:'gum',a:S.applianceStart,b:point,enamelPoint:fields.type===p.prosthesis?.type?p.prosthesis.enamelPoint:undefined});}catch{toast('Placez le deuxième point un peu plus loin.','Move the second point a little farther away.');return;}
@@ -188,17 +219,20 @@ function refresh(){
  onScreen('viewFace',S.view==='face');onScreen('viewMouth',S.view==='mouth');onScreen('viewUpper',S.view==='upper');onScreen('photoBefore',S.compare==='before');onScreen('photoAfter',S.compare==='after');onScreen('photoCompare',S.compare==='split');onScreen('panPhoto',S.tool==='pan');
  $('zoomValue').textContent=String(Number(S.zoom.toFixed(1)))+'×';$('photoZoom').value=S.zoom;$('amountValue').textContent=$('photoAmount').value+'%';$('photoDivider').style.left=S.split*100+'%';$('photoSplit').value=S.split*100;
  $('compareControl').hidden=$('photoDivider').hidden=!has||S.compare!=='split';
- $('presentBar').hidden=!S.expanded||!S.demo;$('presentLabel').textContent=S.photos.mouth?.prosthesis?.type==='crown'?tr('Cas fictif · Couronne antérieure','Fictional case · Front crown'):tr('Cas fictif · Composite sur la 11','Fictional case · Composite on tooth 11');refreshAppliance(p);
+ $('presentBar').hidden=!S.expanded||!S.demo;$('presentLabel').textContent=S.photos.mouth?.repair?tr('Cas fictif · Dent cassée','Fictional case · Broken tooth'):S.photos.mouth?.prosthesis?.type==='crown'?tr('Cas fictif · Couronne antérieure','Fictional case · Front crown'):tr('Cas fictif · Composite sur la 11','Fictional case · Composite on tooth 11');refreshAppliance(p);
  $('expandPhoto').textContent=S.expanded?tr('Réduire','Exit expanded view'):tr('⛶ Agrandir','⛶ Expand');onScreen('expandPhoto',S.expanded);
+ $('photoRepair').hidden=!has;$('repairTooth').disabled=!has||S.busy;$('removeRepair').disabled=!p?.repair||S.busy;onScreen('repairTooth',S.tool==='repair');
+ const repairHint=[tr('1/3 · Touchez le bord de la dent, là où la cassure commence.','1/3 · Tap the tooth edge where the break starts.'),tr('2/3 · Touchez la pointe du coin, là où il devrait être.','2/3 · Tap the corner tip, where the corner should be.'),tr('3/3 · Touchez le bord de la dent, là où la cassure se termine.','3/3 · Tap the tooth edge where the break ends.')][Math.min(2,S.repairEdge.length)];
+ $('repairStatus').textContent=S.tool==='repair'?repairHint:p?.repair&&repairFor(p)?.ok?tr('Partie cassée reconstruite. Comparez avant et après.','Broken part rebuilt. Compare before and after.'):tr('Aucune réparation sur cette photo.','No repair on this photo.');
  for(const id of ['photoZoom','panPhoto','photoBefore','photoAfter','photoCompare','photoMode','photoShade','photoAmount','tracePhoto'])$(id).disabled=!has||S.busy;
  $('finishTrace').disabled=S.busy||S.tool!=='trace'||S.draft.length<3;$('cancelTrace').disabled=S.busy||!S.draft.length;$('samplePhoto').disabled=S.busy||e?.mode!=='shape';$('undoEdit').disabled=S.busy||!e;
  for(const id of ['makePhotoReport','savePhotoCase','clearPhotoCase'])$(id).disabled=!any||S.busy;
- for(const id of ['demoCrown','presentDemo','demoPhoto','emptyDemo','caseFile','faceCameraButton','faceFile','faceTake','mouthCameraButton','mouthFile','mouthTake','upperCameraButton','upperFile','upperTake'])$(id).disabled=S.busy;
- $('photoStatus').textContent=S.busy?tr('Chargement…','Loading…'):!has?tr('Ajoutez une photo pour commencer.','Add a photo to begin.'):S.tool==='trace'?tr('Placez au moins 3 points autour de la zone, puis appliquez.','Place at least 3 points around the area, then apply.'):S.tool==='sample'?tr('Touchez une zone d’émail intact pour en reprendre la texture.','Tap intact enamel to use its texture.'):S.tool==='pan'?tr('Zoomez puis faites glisser la photo.','Zoom in, then drag the photo.'):tr('Tracez une zone sur la photo ou sélectionnez une modification existante.','Trace an area on the photo or select an existing edit.');
+ for(const id of ['demoRepair','demoCrown','presentDemo','demoPhoto','emptyDemo','caseFile','faceCameraButton','faceFile','faceTake','mouthCameraButton','mouthFile','mouthTake','upperCameraButton','upperFile','upperTake'])$(id).disabled=S.busy;
+ $('photoStatus').textContent=S.busy?tr('Chargement…','Loading…'):!has?tr('Ajoutez une photo pour commencer.','Add a photo to begin.'):S.tool==='repair'?repairHint:S.tool==='trace'?tr('Placez au moins 3 points autour de la zone, puis appliquez.','Place at least 3 points around the area, then apply.'):S.tool==='sample'?tr('Touchez une zone d’émail intact pour en reprendre la texture.','Tap intact enamel to use its texture.'):S.tool==='pan'?tr('Zoomez puis faites glisser la photo.','Zoom in, then drag the photo.'):tr('Tracez une zone sur la photo ou sélectionnez une modification existante.','Trace an area on the photo or select an existing edit.');
  const edits=$('photoEdits');edits.replaceChildren();for(const [i,edit]of (p?.edits??[]).entries()){const b=el('button',(edit.mode==='shape'?tr('Contour','Contour'):tr('Teinte','Shade'))+' '+(i+1),'button');b.setAttribute('aria-pressed',String(i===S.selected));b.disabled=S.busy;b.onclick=()=>{S.selected=i;S.draft=[];S.tool='idle';S.compare='after';syncFields(edit);refresh();};edits.append(b);}
  queueDraw();
 }
-function chooseView(key){S.view=key;S.zoom=1;S.pan=[0,0];S.draft=[];S.applianceStart=null;S.tool=S.expanded?'pan':'idle';S.selected=null;const p=current();S.compare=hasPreview(p)?'split':'before';if(p?.edits.length){S.selected=0;syncFields(p.edits[0]);}if(p?.prosthesis)syncAppliance(p.prosthesis);else{$('applianceAngle').value=key==='upper'?'top':'front';$('applianceMargin').value=0;$('applianceAnatomy').value=key==='face'?'anterior':'posterior';if(key==='upper'||key==='face')$('applianceArch').value='upper';}$('applianceFine').open=false;refresh();}
+function chooseView(key){S.view=key;S.zoom=1;S.pan=[0,0];S.draft=[];S.applianceStart=null;S.repairEdge=[];S.tool=S.expanded?'pan':'idle';S.selected=null;const p=current();S.compare=hasPreview(p)?'split':'before';if(p?.edits.length){S.selected=0;syncFields(p.edits[0]);}if(p?.prosthesis)syncAppliance(p.prosthesis);else{$('applianceAngle').value=key==='upper'?'top':'front';$('applianceMargin').value=0;$('applianceAnatomy').value=key==='face'?'anterior':'posterior';if(key==='upper'||key==='face')$('applianceArch').value='upper';}$('applianceFine').open=false;refresh();}
 function showGallery(on){S.gallery=on;$('photoHome').hidden=on;$('photoGallery').hidden=!on;for(const [id,active]of [['navPhoto',!on],['navGallery',on]])if(active)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');window.scrollTo(0,0);refresh();}
 function renderGallery(){if(document.documentElement.dataset.offline==='true')return;const root=$('scanCards');root.replaceChildren();for(const m of SCAN_LIBRARY){const card=el('article',undefined,'card gallery-card'),img=el('img');img.src='./assets/model-'+m.id+'.webp';img.alt=tr(m.fr,m.en);img.loading='lazy';const body=el('div',undefined,'gallery-info'),name=el('h2',tr(m.fr,m.en)),meta=el('p',tr(...m.kind)+' · CC BY 4.0','kicker'),detail=el('p',tr(...m.detail),'subtle'),source=el('p',m.author+' · '+new Intl.NumberFormat(lang==='fr'?'fr-FR':'en-GB').format(m.triangles)+' triangles','gallery-meta'),links=el('div',undefined,'gallery-links'),open=el('a',tr('Ouvrir en 3D','Open in 3D'),'button primary'),ref=el('a',tr('Source','Source'),'text-link');open.href='./studio.html?model='+m.id;open.target='_blank';open.rel='noopener';ref.href=m.source;ref.target='_blank';ref.rel='noopener noreferrer';links.append(open,ref);body.append(meta,name,detail,source,links);card.append(img,body);root.append(card);}}
 function setExpanded(value){
@@ -217,6 +251,7 @@ canvas.addEventListener('pointercancel',()=>drag=null);
 canvas.addEventListener('pointerup',event=>{
  if(!drag||event.pointerId!==drag.id)return;const moved=drag.move;drag=null;if(moved||S.busy||!rect)return;const point=pointerPoint(event);if(!validPoint(point))return;
  if(S.tool==='prosthesis'){placeAppliancePoint(current(),point);return;}
+ if(S.tool==='repair'){void placeRepairPoint(current(),point);return;}
  if(S.tool==='enamel'){
   const p=current(),a=p?.prosthesis;if(!a)return;
   const next=validatePhotoAppliance({...a,enamelPoint:point});
@@ -247,18 +282,22 @@ async function demo(mode){
    result.mouth.edits=[];result.mouth.prosthesis=validatePhotoAppliance({type:'crown',arch:'upper',anatomy:'anterior',shade:'A2',angle:'front',a:[.528,.388],b:[.665,.388],anchor:'gum',enamelPoint:[.432,.455],offset:0,scale:1.08,height:1.00,rotation:1,opacity:1});
    $('photoAlias').value='DÉMO COURONNE';$('photoTreatment').value='crown';$('photoFee').value='';$('photoNotes').value=tr('Cas fictif. Aperçu visuel d’une couronne antérieure. La lumière et la teinte sont adaptées à cette photo.','Fictional case. Visual preview of a front crown. Light and shade are adapted to this photograph.');chooseView('mouth');
   }
+  if(mode==='repair'){
+   result.face.edits=[];result.mouth.edits=[];result.mouth.repair=validateRepair({edge:{p:[.531,.52],tip:[.5617,.5322],q:[.596,.537]}});
+   $('photoAlias').value='DÉMO RÉPARATION';$('photoTreatment').value='composite';$('photoFee').value='';$('photoNotes').value=tr('Cas fictif. Reconstruction visuelle de l’angle cassé de la 11 à partir de l’émail de la même dent. Examen clinique nécessaire avant toute décision.','Fictional case. Visual rebuild of the broken corner of tooth 11 from the same tooth’s own enamel. A clinical examination is needed before any decision.');chooseView('mouth');
+  }
   return true;
  }catch{toast('Le cas de démonstration n’a pas pu être chargé.','The demo case could not load.');return false;}finally{S.busy=false;refresh();}
 }
 function metadata(){const raw=$('photoFee').value,fee=raw===''?null:Number(raw);if(fee!==null&&(!Number.isInteger(fee)||fee<0||fee>100000000))throw new Error('fee');return {alias:$('photoAlias').value.trim(),notes:$('photoNotes').value.trim(),treatment:$('photoTreatment').value,fee,demo:S.demo};}
 function saveCase(){
- try{const data=validateCase({format:'serp-zing-photo-case',version:3,...metadata(),photos:Object.fromEntries(VIEWS.map(k=>[k,S.photos[k]?{image:S.photos[k].base.toDataURL('image/jpeg',.91),edits:S.photos[k].edits,prosthesis:S.photos[k].prosthesis}:null]))});const blob=new Blob([JSON.stringify(data)],{type:'application/json'});if(blob.size>MAX_CASE_BYTES)throw new Error('size');const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='serp-zing-dossier-photo.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Dossier exporté avec les photos. Gardez ce fichier en lieu sûr.','Case exported with its photos. Store the file securely.');}
+ try{const data=validateCase({format:'serp-zing-photo-case',version:4,...metadata(),photos:Object.fromEntries(VIEWS.map(k=>[k,S.photos[k]?{image:S.photos[k].base.toDataURL('image/jpeg',.91),edits:S.photos[k].edits,prosthesis:S.photos[k].prosthesis,repair:S.photos[k].repair}:null]))});const blob=new Blob([JSON.stringify(data)],{type:'application/json'});if(blob.size>MAX_CASE_BYTES)throw new Error('size');const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='serp-zing-dossier-photo.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Dossier exporté avec les photos. Gardez ce fichier en lieu sûr.','Case exported with its photos. Store the file securely.');}
  catch{toast('Vérifiez le montant ou la taille du dossier avant l’export.','Check the estimate or case size before exporting.');}
 }
 async function openCase(file){
  if(!file||S.busy||!confirmReplace())return;S.busy=true;refresh();
  try{if(file.size>MAX_CASE_BYTES)throw new Error();const data=validateCase(JSON.parse(await file.text())),result=emptyPhotos();
-  for(const key of VIEWS){const photo=data.photos[key];if(!photo)continue;const [header,body]=photo.image.split(','),bytes=Uint8Array.from(atob(body),c=>c.charCodeAt(0));const p=await withImage(new Blob([bytes],{type:header.slice(5,-7)}),image=>normalizeImage(image));p.edits=photo.edits;p.prosthesis=photo.prosthesis??null;result[key]=p;}
+  for(const key of VIEWS){const photo=data.photos[key];if(!photo)continue;const [header,body]=photo.image.split(','),bytes=Uint8Array.from(atob(body),c=>c.charCodeAt(0));const p=await withImage(new Blob([bytes],{type:header.slice(5,-7)}),image=>normalizeImage(image));p.edits=photo.edits;p.prosthesis=photo.prosthesis??null;p.repair=photo.repair??null;if(p.repair)repairFor(p);result[key]=p;}
   S.photos=result;S.demo=data.demo;$('photoAlias').value=data.alias;$('photoFee').value=data.fee??'';$('photoNotes').value=data.notes;$('photoTreatment').value=data.treatment;chooseView(VIEWS.find(key=>result[key]));toast('Dossier ouvert.','Case opened.');
  }catch{toast('Ce dossier photo est illisible ou incompatible.','This photo case is unreadable or unsupported.');}finally{S.busy=false;refresh();}
 }
@@ -277,6 +316,7 @@ for(const key of VIEWS){
  for(const kind of ['File','Take']){const input=$(key+kind);input.onchange=()=>{const file=input.files?.[0];input.value='';void guidedCamera.openFile(key,file);};}
 }
 $('presentDemo').onclick=async()=>{if(await demo()){S.split=.56;setExpanded(true);}};
+$('demoRepair').onclick=async()=>{if(await demo('repair')){S.split=.5;S.zoom=2;setExpanded(true);}};
 $('demoCrown').onclick=async()=>{if(await demo('crown')){S.split=.54;S.zoom=1.65;setExpanded(true);}};
 $('demoPhoto').onclick=$('emptyDemo').onclick=demo;$('navPhoto').onclick=()=>showGallery(false);$('navGallery').onclick=()=>showGallery(true);
 $('photoLang').onclick=()=>{lang=lang==='fr'?'en':'fr';try{localStorage.setItem('prosthosmile-language',lang);}catch{}textLanguage();};
@@ -295,6 +335,8 @@ for(const id of ['applianceType','applianceArch','applianceAnatomy','applianceSh
 for(const id of ['applianceWidth','applianceHeight','applianceRotation','applianceOpacity','applianceMargin'])$(id).oninput=updateAppliance;
 $('bridgeGuides').onchange=event=>{S.bridgeGuides=event.target.checked;queueDraw();};
 $('removeAppliance').onclick=()=>{const p=current();if(!p)return;p.prosthesis=null;p.edited=null;S.tool='idle';S.applianceStart=null;S.compare=hasPreview(p)?'after':'before';refresh();$('placeAppliance').focus();};
+$('repairTooth').onclick=()=>{const p=current();if(!p)return;S.tool=S.tool==='repair'?'idle':'repair';S.repairEdge=[];S.compare=S.tool==='repair'?'before':hasPreview(p)?'after':'before';S.draft=[];S.applianceStart=null;refresh();if(S.tool==='repair')viewport.scrollIntoView({block:'nearest'});};
+$('removeRepair').onclick=()=>{const p=current();if(!p)return;p.repair=null;p.fix=null;p.edited=null;S.tool='idle';S.repairEdge=[];S.compare=hasPreview(p)?'after':'before';refresh();$('repairTooth').focus();};
 $('showAppliance').onclick=()=>{S.applianceOutside='front';renderApplianceOutside();$('applianceDialog').showModal();};
 $('applianceFront').onclick=$('applianceTop').onclick=event=>{S.applianceOutside=event.currentTarget.id==='applianceTop'?'top':'front';renderApplianceOutside();};
 $('closeAppliance').onclick=()=>$('applianceDialog').close();
@@ -307,6 +349,6 @@ $('compareStep').onclick=()=>{
  chooseView(key);const title=$('photoViewTitle');title.scrollIntoView({block:'center'});title.focus({preventScroll:true});
 };
 $('presentReport').onclick=$('reportStep').onclick=$('makePhotoReport').onclick=report;$('closePhotoReport').onclick=()=>$('phoneReport').close();$('printPhotoReport').onclick=()=>window.print();
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('phoneReport').open&&!$('captureDialog').open&&!$('applianceDialog').open){if(S.expanded)setExpanded(false);else if(S.tool!=='idle'){S.tool='idle';S.draft=[];refresh();}}});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('phoneReport').open&&!$('captureDialog').open&&!$('applianceDialog').open){if(S.expanded)setExpanded(false);else if(S.tool!=='idle'){S.tool='idle';S.draft=[];S.repairEdge=[];refresh();}}});
 if(globalThis.ResizeObserver)new ResizeObserver(queueDraw).observe(viewport);else window.addEventListener('resize',queueDraw);
 textLanguage();
