@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks a commit that contains patient photographs, exported cases, scans or credentials.
+# Turn it on once per clone:  git config core.hooksPath .githooks
+exec node "$(git rev-parse --show-toplevel)/scripts/check-repo-hygiene.mjs" --staged

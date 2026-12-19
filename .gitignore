@@ -5,4 +5,49 @@ __pycache__/
 .DS_Store
 .env
 .env.*
+!.env.example
 .sites-runtime/
+
+# --- Patient data and credentials: never commit ----------------------------
+# This only stops an accidental `git add`. scripts/check-repo-hygiene.mjs (run by
+# `npm test` and by .githooks/pre-commit) is the actual rule.
+
+# Exported cases carry the patient's photographs as base64 text.
+serp-zing-dossier-photo*.json
+*dossier-photo*.json
+
+# Local folders for real cases and calibration runs.
+/private/
+/patients/
+/cases/
+/calibration/cases/*
+!/calibration/cases/README.md
+/calibration/runs/
+
+# Raw photographs and clinical scans. Shipped app assets are the exception:
+# add one deliberately with `git add -f`.
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.bmp
+*.heic
+*.heif
+*.dng
+*.cr2
+*.nef
+*.arw
+*.dcm
+*.stl
+*.ply
+*.obj
+*.zip
+
+# Keys and certificates.
+*.pem
+*.p12
+*.pfx
+*.key
+id_rsa*
+id_ed25519*

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Nothing may leave this page: no network access of any kind is allowed. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>SERP-ZING · Repères de calibration / Calibration marks</title>
+<style>
+ :root{color-scheme:light;--ink:#1d2a30;--soft:#5d6b72;--line:#cfd8dc;--accent:#0b6b73;--bg:#f5f8f8}
+ *{box-sizing:border-box}
+ body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+ main{max-width:980px;margin:0 auto;padding:18px 14px 40px}
+ h1{font-size:1.35rem;margin:0 0 4px}
+ .privacy{margin:0 0 14px;color:var(--soft);font-size:.92rem}
+ .controls{display:flex;flex-wrap:wrap;gap:12px 18px;margin:0 0 12px}
+ .controls label{display:flex;flex-direction:column;gap:4px;font-size:.9rem;color:var(--soft)}
+ select,input[type=file]{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;max-width:100%}
+ .step{min-height:3.2em;margin:0 0 8px;padding:10px 12px;border-left:5px solid var(--accent);background:#fff;border-radius:6px}
+ .step b{display:block}
+ .step small{color:var(--soft)}
+ .stage{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center}
+ canvas{max-width:100%;height:auto;cursor:crosshair;touch-action:manipulation;background:#e7ecee}
+ .actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
+ button{font:inherit;padding:10px 14px;border:1px solid var(--accent);border-radius:8px;background:#fff;color:var(--accent);cursor:pointer}
+ button.primary{background:var(--accent);color:#fff}
+ button:disabled{opacity:.45;cursor:not-allowed}
+ #status{margin:6px 0 0;color:var(--soft);min-height:1.4em}
+</style>
+</head>
+<body>
+<main>
+ <h1>Repères de calibration <span style="font-weight:400">· Calibration marks</span></h1>
+ <p class="privacy">Cette page fonctionne hors ligne : la photo reste sur cet appareil.<br>This page works offline: the photo never leaves this device.</p>
+ <div class="controls">
+  <label>Photo <input id="file" type="file" accept="image/*"></label>
+  <label>Type de photo · Photo type
+   <select id="role">
+    <option value="sim">sim — simulation de l’application · app simulation</option>
+    <option value="after">after — photo réelle après traitement · real photo after treatment</option>
+    <option value="before">before — photo avant · photo before</option>
+   </select>
+  </label>
+ </div>
+ <p id="step" class="step" aria-live="polite"></p>
+ <div class="stage"><canvas id="view" width="640" height="360" aria-label="Photo à marquer · Photo to mark"></canvas></div>
+ <div class="actions">
+  <button id="undo" disabled>Annuler · Undo</button>
+  <button id="skip" disabled>Passer (facultatif) · Skip (optional)</button>
+  <button id="reset" disabled>Recommencer · Start over</button>
+  <button id="save" class="primary" disabled>Enregistrer · Save</button>
+ </div>
+ <p id="status" role="status"></p>
+</main>
+<script>
+(()=>{
+ 'use strict';
+ // Keep these keys identical to REQUIRED_MARKS in scripts/calibrate-cases.py (tests/calibration.test.mjs checks it).
+ const STEPS=[
+  ['tooth','Centre de la dent à évaluer','Centre of the tooth being checked',true],
+  ['left','Centre de la dent voisine, à gauche sur la photo','Centre of the neighbouring tooth, left in the photo',true],
+  ['right','Centre de la dent voisine, à droite sur la photo','Centre of the neighbouring tooth, right in the photo',true],
+  ['edge_a','Bord de la dent évaluée, côté gauche','Edge of the checked tooth, left side',true],
+  ['edge_b','Bord de la dent évaluée, côté droit','Edge of the checked tooth, right side',true],
+  ['gum','Bord de la gencive, au niveau de la dent évaluée','Gum margin at the checked tooth',true],
+  ['left_gum','Bord de la gencive, dent voisine de gauche','Gum margin at the left neighbour',true],
+  ['right_gum','Bord de la gencive, dent voisine de droite','Gum margin at the right neighbour',true],
+  ['grey','Carte grise ou teinte de référence (facultatif)','Grey card or reference patch (optional)',false]
+ ];
+ const $=id=>document.getElementById(id);
+ const canvas=$('view'),ctx=canvas.getContext('2d');
+ let bitmap=null,size=null,marks={},order=[],skippedGrey=false;
+
+ const remaining=()=>STEPS.filter(s=>!(s[0] in marks)&&!(s[0]==='grey'&&skippedGrey));
+ const required=()=>STEPS.filter(s=>s[3]);
+ const ready=()=>required().every(s=>s[0] in marks);
+
+ function say(text){$('status').textContent=text||'';}
+ function refreshText(){
+  const next=remaining()[0],placed=Object.keys(marks).length;
+  if(!bitmap){$('step').innerHTML='<b>Choisissez une photo.</b><small>Choose a photo.</small>';}
+  else if(next){
+   const n=STEPS.indexOf(next)+1;
+   $('step').innerHTML='<b>'+n+' / '+STEPS.length+' · '+next[1]+'</b><small>'+next[2]+'</small>';
+  }else{$('step').innerHTML='<b>Terminé. Vérifiez les points, puis enregistrez.</b><small>Done. Check the points, then save.</small>';}
+  $('undo').disabled=!bitmap||(!placed&&!skippedGrey);
+  $('reset').disabled=!bitmap||(!placed&&!skippedGrey);
+  $('skip').disabled=!bitmap||!(next&&next[0]==='grey');
+  $('save').disabled=!bitmap||!ready();
+ }
+ function draw(){
+  if(!bitmap)return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  const at=k=>[marks[k][0]*canvas.width,marks[k][1]*canvas.height];
+  ctx.lineWidth=Math.max(2,canvas.width/450);
+  for(const [a,b,color] of [['edge_a','edge_b','#ffd166'],['left_gum','right_gum','#ff6b9a']]){
+   if(a in marks&&b in marks){ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(...at(a));ctx.lineTo(...at(b));ctx.stroke();}
+  }
+  const radius=Math.max(7,canvas.width/110);
+  ctx.font='bold '+Math.round(radius*1.7)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const [i,step] of STEPS.entries()){
+   if(!(step[0] in marks))continue;
+   const [x,y]=at(step[0]);
+   ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle='rgba(11,107,115,.9)';ctx.fill();
+   ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();
+   ctx.fillStyle='#fff';ctx.fillText(String(i+1),x,y+1);
+  }
+ }
+ function refresh(){refreshText();draw();}
+
+ async function load(file){
+  try{
+   // The browser applies the photo's orientation flag, exactly as the Python tool does.
+   const next=await createImageBitmap(file);
+   if(bitmap&&bitmap.close)bitmap.close();
+   bitmap=next;size={width:bitmap.width,height:bitmap.height};
+   const scale=Math.min(1,1600/Math.max(size.width,size.height));
+   canvas.width=Math.round(size.width*scale);canvas.height=Math.round(size.height*scale);
+   marks={};order=[];skippedGrey=false;say(size.width+' × '+size.height+' px');refresh();
+  }catch{say('Impossible de lire cette photo. · This photo could not be read.');}
+ }
+
+ canvas.addEventListener('pointerdown',event=>{
+  const next=remaining()[0];if(!bitmap||!next)return;
+  const r=canvas.getBoundingClientRect();
+  const x=(event.clientX-r.left)/r.width,y=(event.clientY-r.top)/r.height;
+  if(x<0||x>1||y<0||y>1)return;
+  marks[next[0]]=[+x.toFixed(5),+y.toFixed(5)];order.push(next[0]);refresh();
+ });
+ $('file').addEventListener('change',event=>{const file=event.target.files[0];if(file)load(file);});
+ $('undo').addEventListener('click',()=>{
+  if(!order.length&&skippedGrey){skippedGrey=false;}else{const key=order.pop();if(key)delete marks[key];skippedGrey=false;}
+  refresh();
+ });
+ $('reset').addEventListener('click',()=>{marks={};order=[];skippedGrey=false;say('');refresh();});
+ $('skip').addEventListener('click',()=>{skippedGrey=true;refresh();});
+ $('save').addEventListener('click',()=>{
+  if(!ready())return;
+  const role=$('role').value;
+  const data={format:'serp-zing-marks',version:1,role,image:size,marks:Object.fromEntries(STEPS.filter(s=>s[0] in marks).map(s=>[s[0],marks[s[0]]]))};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download=role+'.marks.json';document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  say(role+'.marks.json enregistré : placez-le dans le dossier du cas. · saved: put it in the case folder.');
+ });
+ refresh();
+})();
+</script>
+</body>
+</html>
