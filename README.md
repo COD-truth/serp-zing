@@ -1,6 +1,6 @@
 # SERP-ZING · ProsthoSmile
 
-Private dental consultation and visual simulation MVP commissioned for Dr Zing Salomon. The source includes the phone photo studio, optional 3D scan studio, demonstration assets, rendering tools, tests and standalone offline photo edition.
+Dental consultation and visual simulation MVP commissioned for Dr Zing Salomon. The source includes the phone photo studio, optional 3D scan studio, demonstration assets, rendering tools, tests and standalone offline photo edition.
 
 **Current scope:** visual patient communication. Patient-specific prosthesis fit, automatic diagnosis and manufacturing-ready dental CAD are not implemented. Phone photographs support 2D previews; they do not become measured intraoral scans.
 
@@ -27,7 +27,7 @@ For the whole app in one file, open `offline/SERP-ZING_Complet_Hors_Ligne.html` 
 ## What works now
 
 - French/English phone photo capture or import, front/intraoral/upper-arch views, original-versus-preview comparison and local case/report export.
-- Manually placed visual crown, bridge, implant, veneer, composite, PAP and flexible-partial previews. Photo restorations use mesh-derived transparent renders with adjustable anchors and enamel matching.
+- Manually placed visual crown, bridge, implant, veneer, composite, PAP and flexible-partial previews. Photo restorations use mesh-derived transparent renders with adjustable anchors and enamel matching. For front crowns and veneers the matching follows the neighbouring teeth's colour and light from gum to biting edge, so the preview does not look pasted on; this is checked by eye and by unit tests, and has not been measured on clinic cases (see `docs/CALIBRATION.md`, section 6).
 - 3D STL/PLY/OBJ/GLB import, licensed reference scans and restoration geometry, tooth selection, material/shade controls, manual placement and saved plans.
 - A known missing-46 demonstration with supports 45 and 47, a connected three-unit bridge, and in-place/lifted/cross-section inspection. The lifted image is an explanatory exploded view.
 - Editable illustrative FCFA estimates and clinician-entered consultation notes/reports. Defaults are example fees, not a Cameroon price survey.
@@ -73,7 +73,7 @@ npm test
 node tests/static-check.mjs
 ```
 
-Latest verification: 98 automated tests passed. Tests cover state, geometry, workflows, the calibration tool's arithmetic and the repository's patient-data guard; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
+Latest verification: 108 automated tests passed. Tests cover state, geometry, workflows, the calibration tool's arithmetic and the repository's patient-data guard; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
 
 The calibration tool needs Python 3 with numpy and Pillow; its tests skip themselves when those are missing.
 
@@ -98,6 +98,6 @@ python3 scripts/build-offline.py
 
 See `dist/assets/ATTRIBUTION.md`, `dist/assets/credits.html` and `dist/assets/vendor/LICENSE.txt` for source and third-party terms. Demonstration photographs are fictional generated imagery; research scans have their own attribution. This repository does not grant new rights over third-party assets.
 
-This GitHub repository and the deployed Site remain private. GitHub is a source backup; pushing here does not automatically redeploy the Site. `.openai/hosting.json` identifies the existing private deployment and must not be reused to register an unrelated Site.
+This GitHub repository is public: everything committed here is visible to anyone, so no patient photographs, exported cases, scans, keys or tokens may ever be committed (see "Calibration and patient data"). No open-source licence is granted by this repository. Hosting is separate from the source: whether a merge to `main` redeploys a hosted copy depends on what is connected in the hosting dashboard, so check there instead of assuming. `.openai/hosting.json` identifies the original hosted deployment and must not be reused to register an unrelated Site.
 
 This synchronization copies deployed source commit `0db6b6a993c8667c421f0d3d614cf3d5297749be` without changing its runtime files. Repository documentation, the portable offline builder, the offline output and the history bundle are included separately. The broader clinic workspace discussed in the project conversation is a roadmap, not a shipped feature set or an institutional endorsement.

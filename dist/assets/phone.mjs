@@ -2,9 +2,9 @@ import {bindBridgeInspection} from './bridge-inspection.mjs?v=0.20';
 import {VIEWS,SHADES,MAX_EDGE,MAX_IMAGE_BYTES,MAX_CASE_BYTES,clamp,fitPhoto,imagePoint,validPoint,validMask,validateCase,validateEdit,tintPixels,SCAN_LIBRARY} from './photo-core.mjs?v=0.17';
 import {emptyPhotos,photoBlobForDecode} from './capture-core.mjs?v=0.17';
 import {PHOTO_APPLIANCES,validatePhotoAppliance,photoAppliancePose,drawPhotoAppliance} from './photo-prosthesis.mjs?v=0.17';
-import {bridgeGuidePositions,createPhotoMeshRenderer} from './photo-mesh-sprites.mjs?v=0.19';
+import {bridgeGuidePositions,createPhotoMeshRenderer} from './photo-mesh-sprites.mjs?v=0.20';
 import {mountGuidedCamera} from './guided-camera.mjs?v=0.17';
-import {enamelPhotoDetail,readEnamelReference} from './enamel-photo.mjs?v=0.23';
+import {enamelBandLevel,enamelPhotoDetail,readEnamelProfile,readEnamelReference} from './enamel-photo.mjs?v=0.24';
 const $=id=>document.getElementById(id),canvas=$('photoCanvas'),viewport=$('photoViewport');
 const S={photos:emptyPhotos(),view:'face',compare:'before',split:.5,zoom:1,pan:[0,0],tool:'idle',draft:[],selected:null,expanded:false,busy:false,demo:false,gallery:false,applianceStart:null,applianceOutside:'front',bridgeGuides:true};
 let lang='fr',renderFrame=0,rect=null,drag=null,toastTimer;
@@ -23,7 +23,7 @@ function photoCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.h
 const enamelCache=new WeakMap();
 function photoEnamel(base,a){
  const w=base.width,h=base.height,pose=photoAppliancePose({...a,scale:1,rotation:0},w,h),manual=a.enamelPoint;
- const key=manual?manual.join(','):[a.type,a.arch,a.angle,a.anchor,...a.a,...a.b].join(',');
+ const key=(manual?manual.join(',')+'|':'')+[a.type,a.arch,a.angle,a.anchor,a.height,...a.a,...a.b].join(',');
  const cached=enamelCache.get(base);if(cached?.key===key)return cached.result;
  const patch=photoCanvas(manual?12:24,12),g=patch.getContext('2d',{willReadFrequently:true});
  const size=Math.max(5,Math.min(44,pose.width*(manual?.12:.26))),x1=Math.cos(pose.angle),y1=Math.sin(pose.angle),direction=a.arch==='upper'?1:-1;
@@ -39,7 +39,28 @@ function photoEnamel(base,a){
  const result=readEnamelReference(g.getImageData(0,0,patch.width,patch.height).data);
  if(result&&manual){const detail=photoCanvas(28,28),ctx=detail.getContext('2d',{willReadFrequently:true}),x=points[0][0],y=points[0][1],sample=Math.max(12,pose.width*.53);
   if(x-sample/2>=0&&x+sample/2<=w&&y-sample/2>=0&&y+sample/2<=h){ctx.drawImage(base,x-sample/2,y-sample/2,sample,sample,0,0,28,28);result.detail=enamelPhotoDetail(ctx.getImageData(0,0,28,28).data,28);}}
+ if(result&&a.angle==='front'&&a.anchor&&PROFILE_TYPES.has(a.type)){const profile=photoNeighbourProfile(base,a,pose,manual,photoMeshes.extent(a,pose));if(profile)result.profile=profile;}
  enamelCache.set(base,{key,result});return result;
+}
+// How bright the neighbouring teeth are from the gum margin down to the biting edge. The crown is lit the same way, so it does not
+// look like a separate picture laid over the photograph.
+const PROFILE_TYPES=new Set(['crown','implant','veneer']),PROFILE_HEIGHTS=[.08,.2,.35,.5,.65,.8,.92];
+function photoNeighbourProfile(base,a,pose,manual,extent){
+ if(!(extent>8))return null;
+ const w=base.width,h=base.height,x1=Math.cos(pose.angle),y1=Math.sin(pose.angle),direction=a.arch==='upper'?1:-1;
+ const size=Math.max(5,Math.min(30,pose.width*.17)),patch=photoCanvas(12,12),g=patch.getContext('2d',{willReadFrequently:true});
+ const sides=manual?[(manual[0]*w-pose.x)*x1+(manual[1]*h-pose.y)*y1]:[-1,1].map(side=>side*.74*pose.width);
+ const bands=PROFILE_HEIGHTS.map(f=>{
+  let sum=0,red=0,yellow=0,count=0;
+  for(const u of sides){
+   const v=direction*f*extent,cx=pose.x+x1*u-y1*v,cy=pose.y+y1*u+x1*v;
+   if(cx-size/2<0||cx+size/2>w||cy-size/2<0||cy+size/2>h)continue;
+   g.clearRect(0,0,12,12);g.drawImage(base,cx-size/2,cy-size/2,size,size,0,0,12,12);
+   const level=enamelBandLevel(g.getImageData(0,0,12,12).data);if(level){sum+=level.L*level.n;red+=level.a*level.n;yellow+=level.b*level.n;count+=level.n;}
+  }
+  return count>=10?{f,L:sum/count,a:red/count,b:yellow/count,n:count}:null;
+ });
+ return readEnamelProfile(bands.filter(Boolean));
 }
 async function decodeImage(blob){
  if(!blob?.size)throw new Error('photo-format');
@@ -223,7 +244,7 @@ async function demo(mode){
   result.face.edits=[validateEdit({points:face,mode:'shade',shade:'B1',amount:.7,source:null})];result.mouth.edits=[validateEdit({points:mouth,mode:'shape',shade:'A2',amount:.94,source:[.599,.502]})];
   S.photos={...emptyPhotos(),...result};S.demo=true;resetFields();$('photoAlias').value='DÉMO 01';$('photoTreatment').value='composite';$('photoFee').value='35000';$('photoNotes').value=tr('Exemple fictif : discuter de la forme d’un bord incisif et de la teinte sur deux photos. Examen clinique nécessaire avant toute décision.','Fictional example: discuss an incisal edge and shade using two photos. A clinical examination is needed before any decision.');chooseView('mouth');toast('Cas fictif chargé. Comparez ou ouvrez la vue du visage.','Fictional case loaded. Compare or open the face view.');
   if(mode==='crown'){
-   result.mouth.edits=[];result.mouth.prosthesis=validatePhotoAppliance({type:'crown',arch:'upper',anatomy:'anterior',shade:'A2',angle:'front',a:[.528,.388],b:[.665,.388],anchor:'gum',enamelPoint:[.432,.455],offset:0,scale:1.08,height:1.00,rotation:1,opacity:1});
+   result.mouth.edits=[];result.mouth.prosthesis=validatePhotoAppliance({type:'crown',arch:'upper',anatomy:'anterior',shade:'A2',angle:'front',a:[.535,.388],b:[.672,.388],anchor:'gum',enamelPoint:[.432,.455],offset:0,scale:1.18,height:.935,rotation:1,opacity:1});
    $('photoAlias').value='DÉMO COURONNE';$('photoTreatment').value='crown';$('photoFee').value='';$('photoNotes').value=tr('Cas fictif. Aperçu visuel d’une couronne antérieure. La lumière et la teinte sont adaptées à cette photo.','Fictional case. Visual preview of a front crown. Light and shade are adapted to this photograph.');chooseView('mouth');
   }
   return true;
