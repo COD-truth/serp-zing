@@ -64,6 +64,7 @@ An earlier version found the missing part with two taps on the gum line and fill
 - Front teeth seen from the front, with a corner or part of the biting edge missing. A chip that takes away most of the tooth, a tooth that is tilted or rotated, a tooth that overlaps its neighbour, and molars were not tested.
 - The photo must show the tooth edge and a few millimetres of its neighbours. A break shorter than about 24 pixels in the photo is refused.
 - Small leftovers can remain: a step of a pixel or two where the new edge meets the old one, a faint trace of the old break line, a tiny dark speck at the gum end. They are visible when zoomed in.
+- Tap exactly on the outline, and zoom in first. A first and last tap that lie two or three pixels off the real outline leave a small step at that end. Moving the two end taps onto the outline automatically was tried and dropped: on taps that were already exact it moved nearly half of the ends and made about four in ten of them worse, and on shaky taps it helped about as often as it hurt.
 - Shine, reflections and surface texture are copied from the tooth itself and are not invented, so a repaired corner can look smoother than the tooth around it.
 - All processing is in the browser. The photograph does not leave the device. A saved case file contains the photo and the three taps: keep it as patient data.
 
