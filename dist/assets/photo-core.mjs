@@ -59,14 +59,26 @@ export function validateCopy(c){
  for(const key of ['mirror','gum'])if(c[key]!==undefined&&typeof c[key]!=='boolean')throw new Error('invalid-copy');
  return {a:c.a.slice(),b:c.b.slice(),donor:c.donor.slice(),mirror:c.mirror??true,gum:c.gum??true,width:range(c.width,1,.6,1.5),height:range(c.height,1,.6,1.5),tone:range(c.tone,1,.7,1.3),shift:range(c.shift,0,-1,1),side:range(c.side,0,-1,1)};
 }
+// Treatment steps: scaling (0 = none) and one entry per treated upper front tooth. left and right are half-widths in tooth heights.
+export const PLAN_TEETH=[13,12,11,21,22,23];
+export function validatePlan(p){
+ const num=(v,low,high)=>{if(!Number.isFinite(v)||v<low||v>high)throw new Error('invalid-plan');return v;};
+ if(!p||!Array.isArray(p.teeth)||p.teeth.length>PLAN_TEETH.length)throw new Error('invalid-plan');
+ const seen=new Set(),teeth=p.teeth.map(t=>{
+  if(!t||!PLAN_TEETH.includes(t.n)||seen.has(t.n)||!['composite','crown'].includes(t.kind)||!validPoint(t.neck)||!validPoint(t.edge)||Math.hypot(t.neck[0]-t.edge[0],t.neck[1]-t.edge[1])<.02)throw new Error('invalid-plan');
+  seen.add(t.n);return {n:t.n,kind:t.kind,neck:t.neck.slice(),edge:t.edge.slice(),left:num(t.left,.08,1.2),right:num(t.right,.08,1.2),tone:num(t.tone??1,.7,1.3)};
+ });
+ return {scaling:num(p.scaling??0,0,1),teeth};
+}
 export function validateCase(x){
- if(!x||x.format!=='serp-zing-photo-case'||![1,2,3,4,5].includes(x.version)||!x.photos||!TREATMENTS.includes(x.treatment)||typeof x.alias!=='string'||x.alias.length>80||typeof x.notes!=='string'||x.notes.length>2000||!(x.fee===null||Number.isInteger(x.fee)&&x.fee>=0&&x.fee<=100000000)||typeof x.demo!=='boolean')throw new Error('invalid-case');
+ if(!x||x.format!=='serp-zing-photo-case'||![1,2,3,4,5,6].includes(x.version)||!x.photos||!TREATMENTS.includes(x.treatment)||typeof x.alias!=='string'||x.alias.length>80||typeof x.notes!=='string'||x.notes.length>2000||!(x.fee===null||Number.isInteger(x.fee)&&x.fee>=0&&x.fee<=100000000)||typeof x.demo!=='boolean')throw new Error('invalid-case');
  const photos={};for(const key of x.version===1?VIEWS.slice(0,2):VIEWS){const p=x.photos[key];if(p===null||p===undefined){photos[key]=null;continue;}
   if(typeof p.image!=='string'||p.image.length>6*1024*1024||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(p.image)||!Array.isArray(p.edits)||p.edits.length>24)throw new Error('invalid-case');
   photos[key]={image:p.image,edits:p.edits.map(validateEdit)};
   if(x.version>=3&&p.prosthesis!=null)photos[key].prosthesis=validatePhotoAppliance(p.prosthesis);
   if(x.version>=4&&p.repair!=null)photos[key].repair=validateRepair(p.repair);
   if(x.version>=5&&p.copies!=null){if(!Array.isArray(p.copies)||p.copies.length>MAX_COPIES)throw new Error('invalid-case');photos[key].copies=p.copies.map(validateCopy);}
+  if(x.version>=6&&p.plan!=null)photos[key].plan=validatePlan(p.plan);
  }
  if(!VIEWS.some(key=>photos[key]))throw new Error('invalid-case');
  return {format:x.format,version:x.version,photos,alias:x.alias,notes:x.notes,treatment:x.treatment,fee:x.fee,demo:x.demo};

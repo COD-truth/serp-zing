@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {photoColours,scaleTeeth,restoreTooth,fittedOutline,naturalRatio,UPPER_TEETH} from '../dist/assets/treatment.mjs';
+import {validateCase,validatePlan,PLAN_TEETH} from '../dist/assets/photo-core.mjs';
+
+const W=300,H=260,enamel=[226,210,184],gum=[196,112,112];
+function scene(paint=()=>null){const data=new Uint8ClampedArray(W*H*4);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let c=y<90?gum:[34,18,20];const u=Math.abs(x-150)/42,v=Math.abs(y-135)/62;if(u**3+v**3<=1)c=paint(x,y)??enamel;data.set([...c,255],(y*W+x)*4);}return {data,width:W,height:H};}
+// stand-in for the fictional mouth photo: plain enamel everywhere with a soft vertical light
+const library=(()=>{const data=new Uint8ClampedArray(768*1024*4);for(let y=0;y<1024;y++)for(let x=0;x<768;x++)data.set([215,196,165,255],(y*768+x)*4);return {data,width:768,height:1024};})();
+const colours={enamel,gum},item={n:11,neck:[150/W,73/H],edge:[150/W,197/H],left:.34,right:.34,kind:'composite',tone:1};
+const at=(im,x,y)=>[...im.data.slice((y*W+x)*4,(y*W+x)*4+3)],patchAt=(p,x,y)=>[...p.data.slice(((y-p.y)*p.width+x-p.x)*4,((y-p.y)*p.width+x-p.x)*4+3)],near=(a,b,t)=>a.every((v,i)=>Math.abs(v-b[i])<=t);
+
+test('the enamel and gum colours are read from the photo',()=>{const c=photoColours(scene());assert.ok(c.found&&near(c.enamel,enamel,3)&&near(c.gum,gum,3));});
+test('scaling turns yellow deposits into enamel and leaves gum, clean enamel and dark decay alone',()=>{
+ const im=scene((x,y)=>y<95?[205,150,70]:Math.hypot(x-150,y-150)<9?[52,34,24]:null),before=im.data.slice(),{image}=scaleTeeth(im,colours,1);
+ assert.deepEqual(im.data,before);const p=at(image,150,86);assert.ok(p[2]>at(im,150,86)[2]+50,'the deposit lost its yellow colour');
+ for(const [x,y] of [[20,20],[150,125],[150,150],[20,220]])assert.deepEqual(at(image,x,y),at(im,x,y));
+});
+test('a composite fills the decay with matching enamel and keeps the healthy part as photographed',()=>{
+ const im=scene((x,y)=>Math.hypot(x-168,y-145)<13?[52,34,24]:null),r=restoreTooth(im,library,item,colours);assert.ok(r.ok);
+ assert.ok(near(patchAt(r.patch,168,145),enamel,14),'decay is gone: '+patchAt(r.patch,168,145));assert.deepEqual(patchAt(r.patch,130,110),enamel);
+});
+test('a crown covers the whole tooth, follows the marks and the brightness, and stays inside its patch',()=>{
+ const im=scene(()=>[90,60,40]),r=restoreTooth(im,library,{...item,kind:'crown'},colours),dark=restoreTooth(im,library,{...item,kind:'crown',tone:.8},colours);
+ for(const [x,y] of [[150,85],[130,140],[170,180]])assert.ok(near(patchAt(r.patch,x,y),enamel,4));assert.ok(patchAt(dark.patch,150,140)[0]<190);
+ const o=fittedOutline({...item,kind:'crown'},W,H).map(([x,y])=>[x*W,y*H]);assert.ok(Math.abs(Math.min(...o.map(p=>p[1]))-73)<1&&Math.abs(Math.max(...o.map(p=>p[1]))-197)<1);
+ assert.equal(restoreTooth(im,library,{...item,edge:[150/W,80/H]},colours).ok,false,'marks too close');
+ assert.deepEqual(UPPER_TEETH,PLAN_TEETH);for(const n of UPPER_TEETH)assert.ok(naturalRatio(n)>.4&&naturalRatio(n)<1);
+});
+test('a version 6 case keeps the treatment steps; bad plans are refused',()=>{
+ const plan={scaling:.8,teeth:[item]},file=(p,version=6)=>({format:'serp-zing-photo-case',version,photos:{mouth:{image:'data:image/jpeg;base64,/9j/2Q==',edits:[],plan:p}},alias:'',notes:'',fee:null,demo:false,treatment:'crown'});
+ assert.deepEqual(validateCase(file(plan)).photos.mouth.plan,validatePlan(plan));assert.equal(validateCase(file(plan,5)).photos.mouth.plan,undefined);
+ for(const bad of [{scaling:2,teeth:[]},{scaling:0,teeth:[item,item]},{teeth:[{...item,n:36}]},{teeth:[{...item,kind:'x'}]},{teeth:[{...item,left:9}]},{teeth:[{...item,edge:item.neck}]}])assert.throws(()=>validateCase(file(bad)),/invalid/);
+});
