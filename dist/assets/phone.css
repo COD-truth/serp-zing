@@ -61,9 +61,12 @@ body{background:#eef3f5 linear-gradient(180deg,#e2edf0 0,#eef3f5 380px) no-repea
 @media(max-width:600px){.page>.bridge-case-entry{margin-top:16px}.bridge-case-entry b{padding:7px 13px}}
 @media(prefers-reduced-motion:reduce){.bridge-case-entry,.bridge-case-entry>img,.case-progress button,.button{transition:none}.bridge-case-entry:hover,.bridge-case-entry:hover>img{transform:none}}
 
-.photo-viewport canvas:is([data-tool=repair],[data-tool=copy]){cursor:crosshair;touch-action:none}
+.photo-viewport canvas:is([data-tool=repair],[data-tool=copy],[data-tool=plan],[data-tool=clean]){cursor:crosshair;touch-action:none}
 .photo-viewport canvas:is([data-grab=true],[data-tool=adjust]){touch-action:none}
 .photo-viewport canvas[data-tool=idle][data-grab=true]{cursor:grab}
 .quick-tools{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 0 7px}.quick-tools p{margin:0;flex:1 1 190px;color:#17394a;font-weight:600;font-size:.93rem;min-height:1.3em}
 .copy-fine{margin-top:8px;padding:9px 13px;background:#f0f8f7;border:1px solid #cae5e0;border-radius:11px}.copy-fine p{margin:0;font-size:.9rem;color:#17394a}.copy-fine .prosthesis-options{margin:7px 0 0}
 .prosthesis-options .check{display:flex;align-items:center;gap:6px;min-width:0;min-height:35px}
+.plan-stages{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.plan-stages button{flex:1 1 90px;min-height:42px;padding:6px 8px;border:1px solid #b9d9d5;border-radius:10px;background:#fff;color:#17394a;font:600 .88rem/1.15 inherit;font-family:inherit;cursor:pointer}.plan-stages button[aria-pressed=true]{background:#0d7e79;border-color:#0d7e79;color:#fff}
+.plan-stages[hidden]{display:none}
+.report-pair:has(figure:nth-child(3)){flex-wrap:wrap}.report-pair:has(figure:nth-child(3)) figure{flex:0 0 calc(50% - 5px)}

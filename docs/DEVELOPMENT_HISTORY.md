@@ -134,3 +134,7 @@ Tried and dropped: moving the first and last tap onto the real outline automatic
 ## Missing tooth from the matching tooth, and direct handling of the photo
 
 Added the missing-tooth tool (`docs/MISSING_TOOTH.md`) with a fictional demo. Repair marks can be dragged after the repair. The photo can be moved with one finger and zoomed with two while a tool is active, and both tools are available in the expanded view. Exported cases are now version 5; versions 1 to 4 still open.
+
+## Treatment steps
+
+Added scaling, composite and crown steps on the patient photo (`docs/TREATMENT_STEPS.md`), a step bar, step pictures in the report and a fictional demo. Copying a damaged matching tooth also copied its damage; these steps use healthy enamel from the app's own fictional photo instead. Exported cases are now version 6; versions 1 to 5 still open.
