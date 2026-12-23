@@ -46,7 +46,7 @@ export function photoColours(im){
  for(let i=0;i<n;i++){if(L[i]>58&&L[i]<95&&A[i]<10&&A[i]>-4&&B[i]>5&&B[i]<36&&B[i]>A[i]*1.8+2)e.push(i);else if(L[i]>32&&L[i]<75&&A[i]>18&&B[i]>4&&B[i]<30&&B[i]<A[i]*1.05)g.push(i);}
  const mid=list=>[0,1,2].map(c=>median(list.map(i=>px[i*4+c])));
  // the better lit half of the enamel: the rest is mostly teeth in the shade of the cheeks
- const lit=median(e.map(i=>L[i])),half=e.filter(i=>L[i]>=lit),red=median(half.map(i=>A[i])),bright=half.filter(i=>A[i]<=red); // glare on the gum is redder than enamel
+ const lit=median(e.map(i=>L[i])),half=e.filter(i=>L[i]>=lit),red=Float64Array.from(half.map(i=>A[i])).sort()[Math.floor(half.length*.7)],bright=half.filter(i=>A[i]<=red); // glare on the gum is redder than enamel
  return {enamel:e.length>n*.004?mid(bright):[214,200,178],gum:g.length>n*.01?mid(g):null,found:e.length>n*.004};
 }
 // Enamel colour next to the crowns: they all take the same one, from the teeth beside them
@@ -68,14 +68,58 @@ function blur(src,w,h,r){ // three box passes, close to a Gaussian
  return a;
 }
 
-// Step 1. Yellow-brown deposits take the enamel colour. strength 0 to 1.
-export function scaleTeeth(im,colours,strength=.8){
- const {data,width:W,height:H}=im,N=W*H,{L,A,B}=labPlanes(data,W,H),ref=labOf(colours.enamel);let w=new Float32Array(N);
- for(let i=0;i<N;i++){const over=B[i]-ref[2];if(over<4||L[i]<36)continue;w[i]=smooth(5,17,over)*smooth(36,50,L[i])*(1-smooth(22,30,A[i]))*smooth(1.05,1.5,B[i]/Math.max(1,A[i]));}
- w=blur(w,W,H,Math.max(1,W/900));
- const out=new Uint8ClampedArray(data),lum=(r,g,b)=>.299*r+.587*g+.114*b,E=lum(...colours.enamel);let changed=0;
- for(let i=0;i<N;i++){const k=w[i]*strength;if(k<.02)continue;const j=i*4,Y=lum(data[j],data[j+1],data[j+2]),t=Math.min(1.12,Math.pow(Y/E,.5));for(let c=0;c<3;c++)out[j+c]=data[j+c]*(1-k)+colours.enamel[c]*t*k;changed++;}
+// Step 1. Deposits are taken off, not tinted: their colour, relief and edges go, and the clean enamel around them is continued
+// underneath, first from very near, then from further on the same tooth. strength 0 to 1.
+// spots: places the dentist tapped because brown tissue left there is tartar and not decay.
+export function scaleTeeth(im,colours,strength=.8,spots=[]){
+ const {data,width:W,height:H}=im,N=W*H,{L,A,B}=labPlanes(data,W,H),ref=labOf(colours.enamel),lum=(r,g,b)=>.299*r+.587*g+.114*b,E=lum(...colours.enamel);
+ let w=new Float32Array(N);const tooth=new Uint8Array(N);
+ for(let i=0;i<N;i++){
+  if(L[i]>45&&A[i]<16&&B[i]>2&&B[i]>A[i]*.9)tooth[i]=1;
+  const over=B[i]-ref[2];if(over<3||L[i]<30)continue;w[i]=smooth(4,12,over)*smooth(40,52,L[i])*(1-smooth(24,32,A[i]))*smooth(1.05,1.5,B[i]/Math.max(1,A[i]));
+ }
+ const u=W/1500;
+ // decay is not a deposit: brown tissue touching a dark brown cavity stays, a scaler does not repair it
+ // Thresholds follow the patient: darker or browner gum, and a darker photo, must not be taken for decay.
+ const gl=colours.gum?labOf(colours.gum):null,hue=Math.max(.7,gl?1.35*gl[2]/Math.max(1,gl[1]):0),dark=ref[0]-31;
+ let cavity=new Float32Array(N);for(let i=0;i<N;i++)cavity[i]=(L[i]<dark&&L[i]>14&&B[i]>8&&A[i]>4&&B[i]>A[i]*hue&&A[i]<30)||(L[i]<dark+10&&A[i]>17&&B[i]>A[i]*Math.max(1.25,hue)&&A[i]>(gl?gl[1]*.55:17))?1:0;
+ cavity=blur(cavity,W,H,5*u);const core=new Float32Array(N);for(let i=0;i<N;i++)core[i]=cavity[i]>.55?1:0;const around=blur(core,W,H,20*u);
+ for(let i=0;i<N;i++)w[i]*=1-smooth(.03,.16,around[i]);
+ w=blur(w,W,H,Math.max(1,2*u));for(let i=0;i<N;i++)w[i]=smooth(.08,.42,w[i]);
+ // clean enamel, and what it looks like under each deposit
+ const clean=new Float32Array(N);for(let i=0;i<N;i++)clean[i]=tooth[i]&&w[i]<.03&&L[i]>ref[0]-24?1:0;
+ const radii=[4,11,28].map(r=>Math.max(1,r*u)),gain=[1,.12,.01],mass=radii.map(r=>blur(clean,W,H,r)),fill=[],soft=[];
+ for(let c=0;c<3;c++){
+  const v=new Float32Array(N),own=new Float32Array(N);for(let i=0;i<N;i++){own[i]=data[i*4+c];v[i]=clean[i]*own[i];}
+  const parts=radii.map(r=>blur(v,W,H,r)),f=new Float32Array(N);
+  for(let i=0;i<N;i++){let a=colours.enamel[c]*.0004,b=.0004;for(let k=0;k<3;k++){a+=parts[k][i]*gain[k];b+=mass[k][i]*gain[k];}f[i]=a/b;}
+  fill.push(f);soft.push(blur(own,W,H,Math.max(1,3*u)));
+ }
+ const out=new Uint8ClampedArray(data);let changed=0;
+ for(let i=0;i<N;i++){const k=w[i]*strength;if(k<.02)continue;const j=i*4;
+  // keep the roundness of the tooth (its slow shading) and the wet highlights, not the relief of the deposit
+  const Y=lum(soft[0][i],soft[1][i],soft[2][i]),shade=clamp(Math.pow(Y/E,.22),.8,1.03),fine=lum(data[j],data[j+1],data[j+2])-Y,shine=fine>0?Math.max(0,fine-14)*.8:Math.max(-46,Math.min(0,fine+5)*.6); // wet highlights and the dark line between two teeth
+  for(let c=0;c<3;c++)out[j+c]=data[j+c]*(1-k)+clamp(fill[c][i]*shade*[1,.98,.93][c]+shine,0,255)*k;changed++;}
+ if(spots.length)cleanSpots(out,W,H,ref,spots,u);
  return {image:{data:out,width:W,height:H},changed:changed/N};
+}
+// Tapped tartar, after the rest is clean: the enamel that is now next to it is continued over the brown part only.
+function cleanSpots(data,W,H,ref,spots,u){
+ const R=.024*W;let x0=W,x1=0,y0=H,y1=0;for(const [a,b] of spots){x0=Math.min(x0,a*W);x1=Math.max(x1,a*W);y0=Math.min(y0,b*H);y1=Math.max(y1,b*H);}
+ const m=R+90*u;x0=Math.max(0,Math.floor(x0-m));y0=Math.max(0,Math.floor(y0-m));const w=Math.min(W,Math.ceil(x1+m))-x0,h=Math.min(H,Math.ceil(y1+m))-y0,n=w*h,part=new Uint8ClampedArray(n*4);
+ for(let y=0;y<h;y++)part.set(data.subarray(((y+y0)*W+x0)*4,((y+y0)*W+x0+w)*4),y*w*4);
+ const {L,A,B}=labPlanes(part,w,h);let tap=new Float32Array(n);const clean=new Float32Array(n);
+ for(let i=0;i<n;i++){
+  const x=i%w+x0,y=(i/w|0)+y0;let near=0;for(const [a,b] of spots)near=Math.max(near,1-smooth(.55,1,Math.hypot(x-a*W,y-b*H)/R));
+  const r=part[i*4],g=part[i*4+1],b=part[i*4+2],pink=smooth(80,110,r)*(1-smooth(.6,.7,g/Math.max(1,r)))*smooth(.78,.92,b/Math.max(1,g)),dirt=Math.max(smooth(2,8,B[i]-ref[2]),smooth(10,22,ref[0]-L[i])*smooth(3,8,B[i]));
+  tap[i]=near*dirt*(1-pink);clean[i]=L[i]>ref[0]-24&&A[i]<13&&B[i]>3&&B[i]<ref[2]+7?1:0;
+ }
+ tap=blur(tap,w,h,Math.max(1,2.5*u));for(let i=0;i<n;i++){tap[i]=smooth(.12,.5,tap[i]);if(tap[i]>.05)clean[i]=0;}
+ const radii=[6,18,45].map(r=>Math.max(1,r*u)),mass=radii.map(r=>blur(clean,w,h,r)),gain=[1,.1,.01];
+ for(let c=0;c<3;c++){const v=new Float32Array(n);for(let i=0;i<n;i++)v[i]=clean[i]*part[i*4+c];const parts=radii.map(r=>blur(v,w,h,r));
+  for(let i=0;i<n;i++){const k=tap[i]*smooth(.004,.05,mass[2][i]);if(k<.02)continue;let a=0,b=1e-6;for(let q=0;q<3;q++){a+=parts[q][i]*gain[q];b+=mass[q][i]*gain[q];}
+   // roots are a little darker and warmer than crowns
+   const j=((i/w|0)+y0)*W+i%w+x0;data[j*4+c]=part[i*4+c]*(1-k)+clamp(a/b*[.97,.94,.87][c],0,255)*k;}}
 }
 
 // Where a tooth goes: neck and biting edge give its axis and height; left and right are its half-widths, in heights.
@@ -127,6 +171,9 @@ export function restoreTooth(im,library,item,colours){
    for(let i=0;i<n;i++){let v=0,s=1e-4;for(let q=0;q<3;q++){const g=scales[q].k[i]*[8,2,.5][q];v+=bl[q][i]*[8,2,.5][q];s+=g;}lay[c][i]=clamp(lay[c][i]+v/(s+.02),0,255);}}
   for(let i=0;i<n;i++)mask[i]=bad[i]*(1-smooth(-feather,feather,dist[i]));
  }
+// healthy pink gum inside the marked outline
+ let gumNear=new Float32Array(n);for(let i=0;i<n;i++){const r=own[i*4],q=own[i*4+1],b=own[i*4+2];gumNear[i]=smooth(90,125,r)*(1-smooth(.66,.74,q/Math.max(1,r)))*smooth(.8,.92,b/Math.max(1,q));}
+ gumNear=blur(gumNear,w,h,Math.max(1,.012*f.w));for(let i=0;i<n;i++)gumNear[i]=smooth(.4,.75,gumNear[i]);
  const out=new Uint8ClampedArray(own),collar=.16*f.w,g=[0,0,0],libGum=[178,112,100],gum=colours.gum;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=y*w+x,j=i*4,d=dist[i];if(d>1e5)continue;
@@ -139,7 +186,11 @@ export function restoreTooth(im,library,item,colours){
    const k=(1-smooth(.35*collar,collar,d))*(1-smooth(.55,.75,depth[i]))*(1-smooth(.76,.84,g[1]/red))*smooth(45,80,red)*(1-tooth)*(1-pink);
    for(let c=0;c<3;c++)out[j+c]=own[j+c]*(1-k)+clamp(g[c]+gum[c]-libGum[c],0,255)*k;
   }
-  if(mask[i]>0)for(let c=0;c<3;c++)out[j+c]=out[j+c]*(1-mask[i])+lay[c][i]*mask[i];
+  if(mask[i]<=0)continue;
+  // The tooth comes out from under the gum: gum that is there stays in front of the first millimetre of the neck,
+  // and its edge throws a soft, slightly red shadow on the enamel.
+  const under=(1-smooth(.3,.5,depth[i])),lip=Math.max(0,-d)/f.w,m=mask[i]*(1-gumNear[i]*under*(1-smooth(.02,.05,lip))),k=under*(1-smooth(0,.055,lip));
+  for(let c=0;c<3;c++)out[j+c]=out[j+c]*(1-m)+lay[c][i]*(1-k*[.2,.34,.36][c])*m;
  }
  return {ok:true,patch:{x:X0,y:Y0,width:w,height:h,data:out}};
 }

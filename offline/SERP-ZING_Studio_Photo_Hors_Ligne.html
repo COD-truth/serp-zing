@@ -67,7 +67,7 @@ body{background:#eef3f5 linear-gradient(180deg,#e2edf0 0,#eef3f5 380px) no-repea
 @media(max-width:600px){.page>.bridge-case-entry{margin-top:16px}.bridge-case-entry b{padding:7px 13px}}
 @media(prefers-reduced-motion:reduce){.bridge-case-entry,.bridge-case-entry>img,.case-progress button,.button{transition:none}.bridge-case-entry:hover,.bridge-case-entry:hover>img{transform:none}}
 
-.photo-viewport canvas:is([data-tool=repair],[data-tool=copy],[data-tool=plan]){cursor:crosshair;touch-action:none}
+.photo-viewport canvas:is([data-tool=repair],[data-tool=copy],[data-tool=plan],[data-tool=clean]){cursor:crosshair;touch-action:none}
 .photo-viewport canvas:is([data-grab=true],[data-tool=adjust]){touch-action:none}
 .photo-viewport canvas[data-tool=idle][data-grab=true]{cursor:grab}
 .quick-tools{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 0 7px}.quick-tools p{margin:0;flex:1 1 190px;color:#17394a;font-weight:600;font-size:.93rem;min-height:1.3em}
@@ -118,7 +118,7 @@ body{background:#eef3f5 linear-gradient(180deg,#e2edf0 0,#eef3f5 380px) no-repea
     <div class="prosthesis-head"><div><p class="kicker" data-en="TREATMENT STEPS">ÉTAPES DU TRAITEMENT</p><h3 id="photoPlanHeading" data-en="Scaling, composite, crown">Détartrage, composite, couronne</h3></div></div>
     <p class="subtle" data-en="Show the patient each step on their own photo. Choose the tooth and the treatment, then tap the middle of the neck at the gum and the middle of the biting edge. Upper front teeth, 13 to 23.">Montrez chaque étape sur la photo du patient. Choisissez la dent et le soin, puis touchez le milieu du collet, à la gencive, et le milieu du bord libre. Dents antérieures supérieures, de 13 à 23.</p>
     <div class="prosthesis-options"><label class="check"><input id="planScaling" type="checkbox"><span data-en="Scaling">Détartrage</span></label><label><span data-en="Scaling effect">Effet du détartrage</span><input id="planScalingAmount" type="range" min="20" max="100" value="80"></label></div>
-    <div class="edit-actions"><button id="addPlanTooth" type="button" class="button primary" data-en="Treat a tooth">Traiter une dent</button></div>
+    <div class="edit-actions"><button id="addPlanTooth" type="button" class="button primary" data-en="Treat a tooth">Traiter une dent</button><button id="cleanSpot" type="button" class="button" hidden data-en="Remove leftover tartar">Enlever le tartre restant</button><button id="undoSpot" type="button" class="button quiet" hidden data-en="Undo last spot">Annuler le dernier point</button></div>
     <p id="planStatus" class="subtle status" role="status" aria-live="polite"></p><div id="planList" class="edit-list"></div>
    </section>
    <section id="photoCopy" class="prosthesis-panel" hidden aria-labelledby="photoCopyHeading">
@@ -1141,7 +1141,7 @@ function photoColours(im){
  for(let i=0;i<n;i++){if(L[i]>58&&L[i]<95&&A[i]<10&&A[i]>-4&&B[i]>5&&B[i]<36&&B[i]>A[i]*1.8+2)e.push(i);else if(L[i]>32&&L[i]<75&&A[i]>18&&B[i]>4&&B[i]<30&&B[i]<A[i]*1.05)g.push(i);}
  const mid=list=>[0,1,2].map(c=>median(list.map(i=>px[i*4+c])));
  // the better lit half of the enamel: the rest is mostly teeth in the shade of the cheeks
- const lit=median(e.map(i=>L[i])),half=e.filter(i=>L[i]>=lit),red=median(half.map(i=>A[i])),bright=half.filter(i=>A[i]<=red); // glare on the gum is redder than enamel
+ const lit=median(e.map(i=>L[i])),half=e.filter(i=>L[i]>=lit),red=Float64Array.from(half.map(i=>A[i])).sort()[Math.floor(half.length*.7)],bright=half.filter(i=>A[i]<=red); // glare on the gum is redder than enamel
  return {enamel:e.length>n*.004?mid(bright):[214,200,178],gum:g.length>n*.01?mid(g):null,found:e.length>n*.004};
 }
 // Enamel colour next to the crowns: they all take the same one, from the teeth beside them
@@ -1163,14 +1163,58 @@ function blur(src,w,h,r){ // three box passes, close to a Gaussian
  return a;
 }
 
-// Step 1. Yellow-brown deposits take the enamel colour. strength 0 to 1.
-function scaleTeeth(im,colours,strength=.8){
- const {data,width:W,height:H}=im,N=W*H,{L,A,B}=labPlanes(data,W,H),ref=labOf(colours.enamel);let w=new Float32Array(N);
- for(let i=0;i<N;i++){const over=B[i]-ref[2];if(over<4||L[i]<36)continue;w[i]=smooth(5,17,over)*smooth(36,50,L[i])*(1-smooth(22,30,A[i]))*smooth(1.05,1.5,B[i]/Math.max(1,A[i]));}
- w=blur(w,W,H,Math.max(1,W/900));
- const out=new Uint8ClampedArray(data),lum=(r,g,b)=>.299*r+.587*g+.114*b,E=lum(...colours.enamel);let changed=0;
- for(let i=0;i<N;i++){const k=w[i]*strength;if(k<.02)continue;const j=i*4,Y=lum(data[j],data[j+1],data[j+2]),t=Math.min(1.12,Math.pow(Y/E,.5));for(let c=0;c<3;c++)out[j+c]=data[j+c]*(1-k)+colours.enamel[c]*t*k;changed++;}
+// Step 1. Deposits are taken off, not tinted: their colour, relief and edges go, and the clean enamel around them is continued
+// underneath, first from very near, then from further on the same tooth. strength 0 to 1.
+// spots: places the dentist tapped because brown tissue left there is tartar and not decay.
+function scaleTeeth(im,colours,strength=.8,spots=[]){
+ const {data,width:W,height:H}=im,N=W*H,{L,A,B}=labPlanes(data,W,H),ref=labOf(colours.enamel),lum=(r,g,b)=>.299*r+.587*g+.114*b,E=lum(...colours.enamel);
+ let w=new Float32Array(N);const tooth=new Uint8Array(N);
+ for(let i=0;i<N;i++){
+  if(L[i]>45&&A[i]<16&&B[i]>2&&B[i]>A[i]*.9)tooth[i]=1;
+  const over=B[i]-ref[2];if(over<3||L[i]<30)continue;w[i]=smooth(4,12,over)*smooth(40,52,L[i])*(1-smooth(24,32,A[i]))*smooth(1.05,1.5,B[i]/Math.max(1,A[i]));
+ }
+ const u=W/1500;
+ // decay is not a deposit: brown tissue touching a dark brown cavity stays, a scaler does not repair it
+ // Thresholds follow the patient: darker or browner gum, and a darker photo, must not be taken for decay.
+ const gl=colours.gum?labOf(colours.gum):null,hue=Math.max(.7,gl?1.35*gl[2]/Math.max(1,gl[1]):0),dark=ref[0]-31;
+ let cavity=new Float32Array(N);for(let i=0;i<N;i++)cavity[i]=(L[i]<dark&&L[i]>14&&B[i]>8&&A[i]>4&&B[i]>A[i]*hue&&A[i]<30)||(L[i]<dark+10&&A[i]>17&&B[i]>A[i]*Math.max(1.25,hue)&&A[i]>(gl?gl[1]*.55:17))?1:0;
+ cavity=blur(cavity,W,H,5*u);const core=new Float32Array(N);for(let i=0;i<N;i++)core[i]=cavity[i]>.55?1:0;const around=blur(core,W,H,20*u);
+ for(let i=0;i<N;i++)w[i]*=1-smooth(.03,.16,around[i]);
+ w=blur(w,W,H,Math.max(1,2*u));for(let i=0;i<N;i++)w[i]=smooth(.08,.42,w[i]);
+ // clean enamel, and what it looks like under each deposit
+ const clean=new Float32Array(N);for(let i=0;i<N;i++)clean[i]=tooth[i]&&w[i]<.03&&L[i]>ref[0]-24?1:0;
+ const radii=[4,11,28].map(r=>Math.max(1,r*u)),gain=[1,.12,.01],mass=radii.map(r=>blur(clean,W,H,r)),fill=[],soft=[];
+ for(let c=0;c<3;c++){
+  const v=new Float32Array(N),own=new Float32Array(N);for(let i=0;i<N;i++){own[i]=data[i*4+c];v[i]=clean[i]*own[i];}
+  const parts=radii.map(r=>blur(v,W,H,r)),f=new Float32Array(N);
+  for(let i=0;i<N;i++){let a=colours.enamel[c]*.0004,b=.0004;for(let k=0;k<3;k++){a+=parts[k][i]*gain[k];b+=mass[k][i]*gain[k];}f[i]=a/b;}
+  fill.push(f);soft.push(blur(own,W,H,Math.max(1,3*u)));
+ }
+ const out=new Uint8ClampedArray(data);let changed=0;
+ for(let i=0;i<N;i++){const k=w[i]*strength;if(k<.02)continue;const j=i*4;
+  // keep the roundness of the tooth (its slow shading) and the wet highlights, not the relief of the deposit
+  const Y=lum(soft[0][i],soft[1][i],soft[2][i]),shade=clamp(Math.pow(Y/E,.22),.8,1.03),fine=lum(data[j],data[j+1],data[j+2])-Y,shine=fine>0?Math.max(0,fine-14)*.8:Math.max(-46,Math.min(0,fine+5)*.6); // wet highlights and the dark line between two teeth
+  for(let c=0;c<3;c++)out[j+c]=data[j+c]*(1-k)+clamp(fill[c][i]*shade*[1,.98,.93][c]+shine,0,255)*k;changed++;}
+ if(spots.length)cleanSpots(out,W,H,ref,spots,u);
  return {image:{data:out,width:W,height:H},changed:changed/N};
+}
+// Tapped tartar, after the rest is clean: the enamel that is now next to it is continued over the brown part only.
+function cleanSpots(data,W,H,ref,spots,u){
+ const R=.024*W;let x0=W,x1=0,y0=H,y1=0;for(const [a,b] of spots){x0=Math.min(x0,a*W);x1=Math.max(x1,a*W);y0=Math.min(y0,b*H);y1=Math.max(y1,b*H);}
+ const m=R+90*u;x0=Math.max(0,Math.floor(x0-m));y0=Math.max(0,Math.floor(y0-m));const w=Math.min(W,Math.ceil(x1+m))-x0,h=Math.min(H,Math.ceil(y1+m))-y0,n=w*h,part=new Uint8ClampedArray(n*4);
+ for(let y=0;y<h;y++)part.set(data.subarray(((y+y0)*W+x0)*4,((y+y0)*W+x0+w)*4),y*w*4);
+ const {L,A,B}=labPlanes(part,w,h);let tap=new Float32Array(n);const clean=new Float32Array(n);
+ for(let i=0;i<n;i++){
+  const x=i%w+x0,y=(i/w|0)+y0;let near=0;for(const [a,b] of spots)near=Math.max(near,1-smooth(.55,1,Math.hypot(x-a*W,y-b*H)/R));
+  const r=part[i*4],g=part[i*4+1],b=part[i*4+2],pink=smooth(80,110,r)*(1-smooth(.6,.7,g/Math.max(1,r)))*smooth(.78,.92,b/Math.max(1,g)),dirt=Math.max(smooth(2,8,B[i]-ref[2]),smooth(10,22,ref[0]-L[i])*smooth(3,8,B[i]));
+  tap[i]=near*dirt*(1-pink);clean[i]=L[i]>ref[0]-24&&A[i]<13&&B[i]>3&&B[i]<ref[2]+7?1:0;
+ }
+ tap=blur(tap,w,h,Math.max(1,2.5*u));for(let i=0;i<n;i++){tap[i]=smooth(.12,.5,tap[i]);if(tap[i]>.05)clean[i]=0;}
+ const radii=[6,18,45].map(r=>Math.max(1,r*u)),mass=radii.map(r=>blur(clean,w,h,r)),gain=[1,.1,.01];
+ for(let c=0;c<3;c++){const v=new Float32Array(n);for(let i=0;i<n;i++)v[i]=clean[i]*part[i*4+c];const parts=radii.map(r=>blur(v,w,h,r));
+  for(let i=0;i<n;i++){const k=tap[i]*smooth(.004,.05,mass[2][i]);if(k<.02)continue;let a=0,b=1e-6;for(let q=0;q<3;q++){a+=parts[q][i]*gain[q];b+=mass[q][i]*gain[q];}
+   // roots are a little darker and warmer than crowns
+   const j=((i/w|0)+y0)*W+i%w+x0;data[j*4+c]=part[i*4+c]*(1-k)+clamp(a/b*[.97,.94,.87][c],0,255)*k;}}
 }
 
 // Where a tooth goes: neck and biting edge give its axis and height; left and right are its half-widths, in heights.
@@ -1222,6 +1266,9 @@ function restoreTooth(im,library,item,colours){
    for(let i=0;i<n;i++){let v=0,s=1e-4;for(let q=0;q<3;q++){const g=scales[q].k[i]*[8,2,.5][q];v+=bl[q][i]*[8,2,.5][q];s+=g;}lay[c][i]=clamp(lay[c][i]+v/(s+.02),0,255);}}
   for(let i=0;i<n;i++)mask[i]=bad[i]*(1-smooth(-feather,feather,dist[i]));
  }
+// healthy pink gum inside the marked outline
+ let gumNear=new Float32Array(n);for(let i=0;i<n;i++){const r=own[i*4],q=own[i*4+1],b=own[i*4+2];gumNear[i]=smooth(90,125,r)*(1-smooth(.66,.74,q/Math.max(1,r)))*smooth(.8,.92,b/Math.max(1,q));}
+ gumNear=blur(gumNear,w,h,Math.max(1,.012*f.w));for(let i=0;i<n;i++)gumNear[i]=smooth(.4,.75,gumNear[i]);
  const out=new Uint8ClampedArray(own),collar=.16*f.w,g=[0,0,0],libGum=[178,112,100],gum=colours.gum;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=y*w+x,j=i*4,d=dist[i];if(d>1e5)continue;
@@ -1234,7 +1281,11 @@ function restoreTooth(im,library,item,colours){
    const k=(1-smooth(.35*collar,collar,d))*(1-smooth(.55,.75,depth[i]))*(1-smooth(.76,.84,g[1]/red))*smooth(45,80,red)*(1-tooth)*(1-pink);
    for(let c=0;c<3;c++)out[j+c]=own[j+c]*(1-k)+clamp(g[c]+gum[c]-libGum[c],0,255)*k;
   }
-  if(mask[i]>0)for(let c=0;c<3;c++)out[j+c]=out[j+c]*(1-mask[i])+lay[c][i]*mask[i];
+  if(mask[i]<=0)continue;
+  // The tooth comes out from under the gum: gum that is there stays in front of the first millimetre of the neck,
+  // and its edge throws a soft, slightly red shadow on the enamel.
+  const under=(1-smooth(.3,.5,depth[i])),lip=Math.max(0,-d)/f.w,m=mask[i]*(1-gumNear[i]*under*(1-smooth(.02,.05,lip))),k=under*(1-smooth(0,.055,lip));
+  for(let c=0;c<3;c++)out[j+c]=out[j+c]*(1-m)+lay[c][i]*(1-k*[.2,.34,.36][c])*m;
  }
  return {ok:true,patch:{x:X0,y:Y0,width:w,height:h,data:out}};
 }
@@ -1716,7 +1767,8 @@ function validatePlan(p){
   if(!t||!PLAN_TEETH.includes(t.n)||seen.has(t.n)||!['composite','crown'].includes(t.kind)||!validPoint(t.neck)||!validPoint(t.edge)||Math.hypot(t.neck[0]-t.edge[0],t.neck[1]-t.edge[1])<.02)throw new Error('invalid-plan');
   seen.add(t.n);return {n:t.n,kind:t.kind,neck:t.neck.slice(),edge:t.edge.slice(),left:num(t.left,.08,1.2),right:num(t.right,.08,1.2),tone:num(t.tone??1,.7,1.3)};
  });
- return {scaling:num(p.scaling??0,0,1),teeth};
+ const spots=p.spots??[];if(!Array.isArray(spots)||spots.length>60||!spots.every(validPoint))throw new Error('invalid-plan');
+ return {scaling:num(p.scaling??0,0,1),teeth,...(spots.length?{spots:spots.map(q=>q.slice())}:{})};
 }
 function validateCase(x){
  if(!x||x.format!=='serp-zing-photo-case'||![1,2,3,4,5,6].includes(x.version)||!x.photos||!TREATMENTS.includes(x.treatment)||typeof x.alias!=='string'||x.alias.length>80||typeof x.notes!=='string'||x.notes.length>2000||!(x.fee===null||Number.isInteger(x.fee)&&x.fee>=0&&x.fee<=100000000)||typeof x.demo!=='boolean')throw new Error('invalid-case');
@@ -1992,7 +2044,7 @@ function drawPlan(g,p){
  const W=p.base.width,H=p.base.height,plan=p.plan;if(!plan.scaling&&!plan.teeth.length)return;
  let im=g.getImageData(0,0,W,H);const colours=p.colours??=photoColours({data:g.getImageData(0,0,W,H).data,width:W,height:H});
  if(plan.scaling){
-  const key=JSON.stringify([plan.scaling,p.repair,p.copies]);if(p.scaled?.key!==key)p.scaled={key,data:scaleTeeth(im,colours,plan.scaling).image.data};
+  const key=JSON.stringify([plan.scaling,plan.spots,p.repair,p.copies]);if(p.scaled?.key!==key)p.scaled={key,data:scaleTeeth(im,colours,plan.scaling,plan.spots).image.data};
   im=new ImageData(new Uint8ClampedArray(p.scaled.data),W,H);
  }
  if(library)for(const kind of ['composite','crown']){if(p.stage<(kind==='crown'?3:2))continue;
@@ -2170,7 +2222,8 @@ function beginTool(tool){
  const p=current();if(!p||S.busy)return;const on=S.tool!==tool;dropTools();S.tool=on?tool:'idle';S.copyIndex=null;S.planIndex=null;
  S.compare=tool==='adjust'?'after':on?'before':hasPreview(p)?'after':'before';
  // a new tooth is placed on the current picture, so teeth already added stay visible
- if(on&&(tool==='copy'||tool==='plan')&&hasPreview(p))S.compare='after';
+ if(on&&(tool==='copy'||tool==='plan'||tool==='clean')&&hasPreview(p))S.compare='after';
+ if(on&&tool==='clean'){p.stage=planSteps(p).length>1?1:3;p.edited=null;}
  if(on&&tool==='plan'){p.stage=3;const used=p.plan.teeth.map(t=>t.n),free=PLAN_TEETH.find(n=>!used.includes(n));if(used.includes(Number($('planTooth').value))&&free)$('planTooth').value=String(free);}
  refresh();if(on&&!S.expanded)viewport.scrollIntoView({block:'nearest'});
 }
@@ -2205,20 +2258,21 @@ function refresh(){
  const treated=activeTooth(),planHint=[tr('1/2 · Touchez le milieu du collet, à la gencive.','1/2 · Tap the middle of the neck, at the gum.'),tr('2/2 · Touchez le milieu du bord libre.','2/2 · Tap the middle of the biting edge.')][Math.min(1,S.planMarks.length)],steps=p?planSteps(p):[];
  $('photoPlan').hidden=!has;$('addPlanTooth').disabled=!has||S.busy;onScreen('addPlanTooth',S.tool==='plan');onScreen('quickPlan',S.tool==='plan');$('quickPlan').disabled=!has||S.busy;
  $('planScaling').disabled=!has||S.busy;$('planScaling').checked=!!p?.plan.scaling;$('planScalingAmount').disabled=!p?.plan.scaling||S.busy;
+ const cleanHint=tr('Touchez le tartre brun qui reste. Ne touchez pas une carie.','Tap brown tartar that is left. Do not tap decay.');$('cleanSpot').hidden=!p?.plan.scaling;$('cleanSpot').disabled=S.busy;onScreen('cleanSpot',S.tool==='clean');$('cleanSpot').textContent=S.tool==='clean'?tr('Terminer','Done'):tr('Enlever le tartre restant','Remove leftover tartar');$('undoSpot').hidden=!p?.plan.scaling||!p.plan.spots?.length;$('undoSpot').disabled=S.busy;
  $('planFine').hidden=!has||!(S.tool==='plan'||treated);$('planToneRow').hidden=$('removePlanTooth').hidden=!treated;$('planHint').textContent=S.tool==='plan'?tr('Choisissez la dent et le soin. ','Choose the tooth and the treatment. ')+planHint:tr('Tirez les points pour ajuster, ou la dent pour la déplacer.','Drag the dots to adjust, or the tooth to move it.');
- $('planStatus').textContent=S.tool==='plan'?planHint:steps.length?tr('Étapes : ','Steps: ')+steps.map(stepName).join(' → '):tr('Aucune étape sur cette photo.','No step on this photo.');
+ $('planStatus').textContent=S.tool==='plan'?planHint:S.tool==='clean'?cleanHint:steps.length?tr('Étapes : ','Steps: ')+steps.map(stepName).join(' → '):tr('Aucune étape sur cette photo.','No step on this photo.');
  const teethList=$('planList');teethList.replaceChildren();p?.plan.teeth.forEach((t,i)=>{const b=el('button',t.n+' · '+(t.kind==='crown'?tr('couronne','crown'):'composite'),'button');b.type='button';b.setAttribute('aria-pressed',String(i===S.planIndex));b.disabled=S.busy;b.onclick=()=>{dropTools();S.tool='idle';S.compare='after';p.stage=3;p.edited=null;selectTooth(i===S.planIndex?null:i);refresh();};teethList.append(b);});
  const bar=$('planStages');bar.hidden=!steps.length;bar.replaceChildren();if(steps.length)for(const n of [0,...steps]){const b=el('button',stepName(n));b.type='button';b.disabled=S.busy;b.setAttribute('aria-pressed',String(n===0?S.compare==='before':S.compare!=='before'&&(p.stage===n||(p.stage===3&&n===steps.at(-1)))));b.onclick=()=>{dropTools();S.tool='idle';S.planIndex=S.copyIndex=null;if(n===0)S.compare='before';else{p.stage=n===steps.at(-1)?3:n;p.edited=null;S.compare='after';}refresh();};bar.append(b);}
  $('quickTools').hidden=!S.expanded||!has||S.demo;onScreen('quickRepair',S.tool==='repair');onScreen('quickCopy',S.tool==='copy');$('quickRepair').disabled=$('quickCopy').disabled=!has||S.busy;$('quickCopy').disabled||=p?.copies.length>=MAX_COPIES;
  const repairHint=[tr('1/3 · Touchez le bord de la dent, là où la cassure commence.','1/3 · Tap the tooth edge where the break starts.'),tr('2/3 · Touchez la pointe du coin, là où il devrait être.','2/3 · Tap the corner tip, where the corner should be.'),tr('3/3 · Touchez le bord de la dent, là où la cassure se termine.','3/3 · Tap the tooth edge where the break ends.')][Math.min(2,S.repairEdge.length)];
  $('repairStatus').textContent=S.tool==='repair'?repairHint:p?.repair&&repairFor(p)?.ok?tr('Partie cassée reconstruite. Comparez avant et après.','Broken part rebuilt. Compare before and after.'):tr('Aucune réparation sur cette photo.','No repair on this photo.');
  if(S.tool==='adjust')$('repairStatus').textContent=tr('Faites glisser un repère : le bord est redessiné.','Drag a mark: the edge is redrawn.');
- $('quickStatus').textContent=S.tool==='repair'?repairHint:S.tool==='copy'?copyHint:S.tool==='plan'?planHint:S.zoom>1?tr('Faites glisser pour déplacer la photo.','Drag to move the photo.'):tr('Choisissez un outil, ou pincez pour zoomer.','Choose a tool, or pinch to zoom.');
+ $('quickStatus').textContent=S.tool==='repair'?repairHint:S.tool==='copy'?copyHint:S.tool==='plan'?planHint:S.tool==='clean'?cleanHint:S.zoom>1?tr('Faites glisser pour déplacer la photo.','Drag to move the photo.'):tr('Choisissez un outil, ou pincez pour zoomer.','Choose a tool, or pinch to zoom.');
  for(const id of ['photoZoom','panPhoto','photoBefore','photoAfter','photoCompare','photoMode','photoShade','photoAmount','tracePhoto'])$(id).disabled=!has||S.busy;
  $('finishTrace').disabled=S.busy||S.tool!=='trace'||S.draft.length<3;$('cancelTrace').disabled=S.busy||!S.draft.length;$('samplePhoto').disabled=S.busy||e?.mode!=='shape';$('undoEdit').disabled=S.busy||!e;
  for(const id of ['makePhotoReport','savePhotoCase','clearPhotoCase'])$(id).disabled=!any||S.busy;
  for(const id of ['demoPlan','demoGap','demoRepair','demoCrown','presentDemo','demoPhoto','emptyDemo','caseFile','faceCameraButton','faceFile','faceTake','mouthCameraButton','mouthFile','mouthTake','upperCameraButton','upperFile','upperTake'])$(id).disabled=S.busy;
- $('photoStatus').textContent=S.busy?tr('Chargement…','Loading…'):!has?tr('Ajoutez une photo pour commencer.','Add a photo to begin.'):S.tool==='repair'?repairHint:S.tool==='copy'?copyHint:S.tool==='plan'?planHint:S.tool==='trace'?tr('Placez au moins 3 points autour de la zone, puis appliquez.','Place at least 3 points around the area, then apply.'):S.tool==='sample'?tr('Touchez une zone d’émail intact pour en reprendre la texture.','Tap intact enamel to use its texture.'):S.tool==='pan'?tr('Zoomez puis faites glisser la photo.','Zoom in, then drag the photo.'):tr('Tracez une zone sur la photo ou sélectionnez une modification existante.','Trace an area on the photo or select an existing edit.');
+ $('photoStatus').textContent=S.busy?tr('Chargement…','Loading…'):!has?tr('Ajoutez une photo pour commencer.','Add a photo to begin.'):S.tool==='repair'?repairHint:S.tool==='copy'?copyHint:S.tool==='plan'?planHint:S.tool==='clean'?cleanHint:S.tool==='trace'?tr('Placez au moins 3 points autour de la zone, puis appliquez.','Place at least 3 points around the area, then apply.'):S.tool==='sample'?tr('Touchez une zone d’émail intact pour en reprendre la texture.','Tap intact enamel to use its texture.'):S.tool==='pan'?tr('Zoomez puis faites glisser la photo.','Zoom in, then drag the photo.'):tr('Tracez une zone sur la photo ou sélectionnez une modification existante.','Trace an area on the photo or select an existing edit.');
  const edits=$('photoEdits');edits.replaceChildren();for(const [i,edit]of (p?.edits??[]).entries()){const b=el('button',(edit.mode==='shape'?tr('Contour','Contour'):tr('Teinte','Shade'))+' '+(i+1),'button');b.setAttribute('aria-pressed',String(i===S.selected));b.disabled=S.busy;b.onclick=()=>{S.selected=i;S.draft=[];S.tool='idle';S.compare='after';syncFields(edit);refresh();};edits.append(b);}
  queueDraw();
 }
@@ -2227,7 +2281,7 @@ function showGallery(on){S.gallery=on;$('photoHome').hidden=on;$('photoGallery')
 function renderGallery(){if(document.documentElement.dataset.offline==='true')return;const root=$('scanCards');root.replaceChildren();for(const m of SCAN_LIBRARY){const card=el('article',undefined,'card gallery-card'),img=el('img');img.src='./assets/model-'+m.id+'.webp';img.alt=tr(m.fr,m.en);img.loading='lazy';const body=el('div',undefined,'gallery-info'),name=el('h2',tr(m.fr,m.en)),meta=el('p',tr(...m.kind)+' · CC BY 4.0','kicker'),detail=el('p',tr(...m.detail),'subtle'),source=el('p',m.author+' · '+new Intl.NumberFormat(lang==='fr'?'fr-FR':'en-GB').format(m.triangles)+' triangles','gallery-meta'),links=el('div',undefined,'gallery-links'),open=el('a',tr('Ouvrir en 3D','Open in 3D'),'button primary'),ref=el('a',tr('Source','Source'),'text-link');open.href='./studio.html?model='+m.id;open.target='_blank';open.rel='noopener';ref.href=m.source;ref.target='_blank';ref.rel='noopener noreferrer';links.append(open,ref);body.append(meta,name,detail,source,links);card.append(img,body);root.append(card);}}
 function setExpanded(value){
  S.expanded=value;$('photoWork').classList.toggle('is-expanded',value);document.documentElement.classList.toggle('zoomed',value);for(const node of document.querySelectorAll('.masthead,#photoHome>.intro,.case-progress,.intake,.review,#photoHome>.footer-note'))node.inert=value;
- if(S.tool!=='repair'&&S.tool!=='copy'&&S.tool!=='plan'&&S.tool!=='adjust')S.tool='idle';S.draft=[];refresh();$('expandPhoto').focus({preventScroll:true});
+ if(S.tool!=='repair'&&S.tool!=='copy'&&S.tool!=='plan'&&S.tool!=='clean'&&S.tool!=='adjust')S.tool='idle';S.draft=[];refresh();$('expandPhoto').focus({preventScroll:true});
 }
 function applyTrace(){const p=current();if(!p||S.tool!=='trace'||S.busy)return;
  if(!validMask(S.draft)){toast('Tracez une zone fermée, assez large et sans croiser les bords.','Trace an area large enough, without crossing its edges.');return;}
@@ -2306,6 +2360,7 @@ canvas.addEventListener('pointerup',event=>{
  if(S.tool==='repair'){void placeRepairPoint(current(),point);return;}
  if(S.tool==='copy'){void placeCopyPoint(current(),point);return;}
  if(S.tool==='plan'){void placePlanPoint(current(),point);return;}
+ if(S.tool==='clean'){const p=current(),stage=p.stage,spots=[...(p.plan.spots??[]),point];if(spots.length<=60){changePlan(p,{...p.plan,spots});p.stage=stage;}refresh();return;}
  if(S.tool==='idle'&&S.compare!=='before'){const p=current(),teeth=p?.plan.teeth??[],hit=p?teeth.findLastIndex(t=>p.stage>=(t.kind==='crown'?3:2)&&insideShape(fittedOutline(t,p.base.width,p.base.height),point)):-1;if(hit>=0||S.planIndex!==null){selectTooth(hit>=0?hit:null);refresh();return;}}
  if(S.tool==='idle'&&S.compare!=='before'){const fits=current()?.copyFits??[],i=fits.findLastIndex(f=>f.ok&&insideShape(f.shape,point));if(i>=0||S.copyIndex!==null){selectCopy(i>=0?i:null);refresh();return;}}
  if(S.tool==='enamel'){
@@ -2411,6 +2466,7 @@ $('bridgeGuides').onchange=event=>{S.bridgeGuides=event.target.checked;queueDraw
 $('removeAppliance').onclick=()=>{const p=current();if(!p)return;p.prosthesis=null;p.edited=null;S.tool='idle';S.applianceStart=null;S.compare=hasPreview(p)?'after':'before';refresh();$('placeAppliance').focus();};
 $('repairTooth').onclick=$('quickRepair').onclick=()=>beginTool('repair');$('adjustRepair').onclick=()=>beginTool('adjust');$('addCopy').onclick=$('quickCopy').onclick=()=>beginTool('copy');
 $('addPlanTooth').onclick=$('quickPlan').onclick=()=>beginTool('plan');
+$('cleanSpot').onclick=()=>beginTool('clean');$('undoSpot').onclick=()=>{const p=current(),stage=p?.stage;if(!p?.plan.spots?.length)return;changePlan(p,{...p.plan,spots:p.plan.spots.slice(0,-1)});p.stage=stage;refresh();};
 const setScaling=()=>{const p=current();if(!p)return;dropTools();S.tool='idle';changePlan(p,{...p.plan,scaling:$('planScaling').checked?Number($('planScalingAmount').value)/100:0});refresh();};$('planScaling').onchange=setScaling;$('planScalingAmount').onchange=setScaling;
 $('planTooth').onchange=()=>{if(activeTooth())updateTooth({n:Number($('planTooth').value)});};$('planKind').onchange=()=>{if(activeTooth())updateTooth({kind:$('planKind').value});};$('planTone').onchange=()=>updateTooth({tone:Number($('planTone').value)/100});
 $('removePlanTooth').onclick=()=>{const p=current();if(!activeTooth())return;const teeth=p.plan.teeth.filter((_,i)=>i!==S.planIndex);S.planIndex=null;changePlan(p,{...p.plan,teeth});refresh();$('addPlanTooth').focus();};

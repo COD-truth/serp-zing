@@ -12,15 +12,17 @@
 ## How it works
 
 - Enamel texture and tooth shapes come from three healthy teeth of the app's own fictional photo (11, 12, 13), mirrored for the left side. No patient or AI-service picture is used.
-- **Scaling** gives yellow-brown deposits the enamel colour of the patient. Dark decay is left visible.
+- **Scaling** takes deposits off: their colour, relief and edges are removed and the clean enamel around them is continued underneath. Brown tissue touching a dark cavity is left, because a photo cannot tell tartar from decay there. If it is tartar, press **Remove leftover tartar** and tap it.
+- The neck of a filled or crowned tooth sits behind the gum edge, with the soft shadow of the gum on it.
 - **Composite** covers only what is dark, brown, blue-grey or missing inside the marked outline, and takes the light and colour of the healthy part of the same tooth.
 - **Crown** covers the whole tooth, in the enamel colour of the teeth beside it. Healthy gum stays as photographed.
 
 ## Limits
 
 - Checked by eye on one real public photo with severe decay and on the fictional demo. There is no measured accuracy, and no dentist has reviewed the results yet.
-- Upper front teeth only, seen from the front. Lower and back teeth are not included.
-- Scaling is a colour change. It does not predict gum healing, recession, or how much stain comes off.
+- Decay and gum are recognised relative to the gum and enamel colour of each photo. This was checked on one light and one darker gum; heavily pigmented (brown or black) gum has not been tested.
+- Scaling and tartar removal cover all visible teeth. Fillings and crowns: upper front teeth only, seen from the front. Lower and back teeth are not included.
+- The clean surface under a deposit is estimated from the enamel nearby. It does not predict gum healing, recession, or how much stain comes off.
 - It cannot tell whether a tooth can be kept, or whether it needs a filling, root treatment, crown or extraction. The dentist decides and sets each tooth.
 - The pictures show a possible appearance. A dentist checks every one before a patient sees it.
 

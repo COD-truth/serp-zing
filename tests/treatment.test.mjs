@@ -16,6 +16,11 @@ test('scaling turns yellow deposits into enamel and leaves gum, clean enamel and
  assert.deepEqual(im.data,before);const p=at(image,150,86);assert.ok(p[2]>at(im,150,86)[2]+50,'the deposit lost its yellow colour');
  for(const [x,y] of [[20,20],[150,125],[150,150],[20,220]])assert.deepEqual(at(image,x,y),at(im,x,y));
 });
+test('brown tissue touching a dark cavity is left by the scaling until the dentist taps it as tartar',()=>{
+ const im=scene((x,y)=>Math.hypot(x-150,y-150)<12?[70,46,28]:Math.hypot(x-150,y-150)<20?[176,128,70]:null),auto=scaleTeeth(im,colours,1).image,tapped=scaleTeeth(im,colours,1,[[150/W,150/H]]).image;
+ assert.ok(at(auto,150,150)[0]<90,'cavity still visible');assert.ok(at(tapped,150,150)[0]>150,'the tapped spot is cleaned');
+ assert.deepEqual(validatePlan({scaling:.8,teeth:[],spots:[[.5,.5]]}).spots,[[.5,.5]]);assert.throws(()=>validatePlan({scaling:.8,teeth:[],spots:[[2,.5]]}));
+});
 test('a composite fills the decay with matching enamel and keeps the healthy part as photographed',()=>{
  const im=scene((x,y)=>Math.hypot(x-168,y-145)<13?[52,34,24]:null),r=restoreTooth(im,library,item,colours);assert.ok(r.ok);
  assert.ok(near(patchAt(r.patch,168,145),enamel,14),'decay is gone: '+patchAt(r.patch,168,145));assert.deepEqual(patchAt(r.patch,130,110),enamel);

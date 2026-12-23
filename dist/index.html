@@ -4,7 +4,7 @@
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <meta name="theme-color" content="#102c40"><meta name="description" content="SERP-ZING : consultation dentaire sur photos du téléphone, simulation et compte rendu.">
  <title>SERP-ZING · Consultation photo</title>
- <link rel="icon" href="./assets/favicon.svg?v=0.8"><link rel="stylesheet" href="./assets/phone.css?v=0.26">
+ <link rel="icon" href="./assets/favicon.svg?v=0.8"><link rel="stylesheet" href="./assets/phone.css?v=0.27">
 </head>
 <body>
 <noscript><p class="picker-notice">Pour ajouter une photo, ouvrez SERP-ZING dans Chrome ou Safari. Si vous avez téléchargé le fichier HTML, ouvrez-le dans le navigateur, pas dans l’aperçu de fichiers.</p></noscript>
@@ -45,7 +45,7 @@
     <div class="prosthesis-head"><div><p class="kicker" data-en="TREATMENT STEPS">ÉTAPES DU TRAITEMENT</p><h3 id="photoPlanHeading" data-en="Scaling, composite, crown">Détartrage, composite, couronne</h3></div></div>
     <p class="subtle" data-en="Show the patient each step on their own photo. Choose the tooth and the treatment, then tap the middle of the neck at the gum and the middle of the biting edge. Upper front teeth, 13 to 23.">Montrez chaque étape sur la photo du patient. Choisissez la dent et le soin, puis touchez le milieu du collet, à la gencive, et le milieu du bord libre. Dents antérieures supérieures, de 13 à 23.</p>
     <div class="prosthesis-options"><label class="check"><input id="planScaling" type="checkbox"><span data-en="Scaling">Détartrage</span></label><label><span data-en="Scaling effect">Effet du détartrage</span><input id="planScalingAmount" type="range" min="20" max="100" value="80"></label></div>
-    <div class="edit-actions"><button id="addPlanTooth" type="button" class="button primary" data-en="Treat a tooth">Traiter une dent</button></div>
+    <div class="edit-actions"><button id="addPlanTooth" type="button" class="button primary" data-en="Treat a tooth">Traiter une dent</button><button id="cleanSpot" type="button" class="button" hidden data-en="Remove leftover tartar">Enlever le tartre restant</button><button id="undoSpot" type="button" class="button quiet" hidden data-en="Undo last spot">Annuler le dernier point</button></div>
     <p id="planStatus" class="subtle status" role="status" aria-live="polite"></p><div id="planList" class="edit-list"></div>
    </section>
    <section id="photoCopy" class="prosthesis-panel" hidden aria-labelledby="photoCopyHeading">
@@ -120,6 +120,6 @@
 </dialog>
 <dialog id="phoneReport" class="report-dialog" aria-labelledby="phoneReportTitle"><div class="report-actions"><button id="closePhotoReport" class="button" data-en="Close">Fermer</button><button id="printPhotoReport" class="button primary" data-en="Print / save PDF">Imprimer / PDF</button></div><article id="phoneReportBody"></article></dialog>
 <div id="photoToast" class="toast" role="status" hidden></div>
-<script type="module" src="./assets/phone.mjs?v=0.26"></script>
+<script type="module" src="./assets/phone.mjs?v=0.27"></script>
 </body>
 </html>

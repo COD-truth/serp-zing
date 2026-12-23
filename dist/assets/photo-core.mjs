@@ -68,7 +68,8 @@ export function validatePlan(p){
   if(!t||!PLAN_TEETH.includes(t.n)||seen.has(t.n)||!['composite','crown'].includes(t.kind)||!validPoint(t.neck)||!validPoint(t.edge)||Math.hypot(t.neck[0]-t.edge[0],t.neck[1]-t.edge[1])<.02)throw new Error('invalid-plan');
   seen.add(t.n);return {n:t.n,kind:t.kind,neck:t.neck.slice(),edge:t.edge.slice(),left:num(t.left,.08,1.2),right:num(t.right,.08,1.2),tone:num(t.tone??1,.7,1.3)};
  });
- return {scaling:num(p.scaling??0,0,1),teeth};
+ const spots=p.spots??[];if(!Array.isArray(spots)||spots.length>60||!spots.every(validPoint))throw new Error('invalid-plan');
+ return {scaling:num(p.scaling??0,0,1),teeth,...(spots.length?{spots:spots.map(q=>q.slice())}:{})};
 }
 export function validateCase(x){
  if(!x||x.format!=='serp-zing-photo-case'||![1,2,3,4,5,6].includes(x.version)||!x.photos||!TREATMENTS.includes(x.treatment)||typeof x.alias!=='string'||x.alias.length>80||typeof x.notes!=='string'||x.notes.length>2000||!(x.fee===null||Number.isInteger(x.fee)&&x.fee>=0&&x.fee<=100000000)||typeof x.demo!=='boolean')throw new Error('invalid-case');
