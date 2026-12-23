@@ -130,3 +130,7 @@ Checks: 132 automated tests (22 for the repair, 1 for the saved taps) and a brow
 Known leftovers: a step of a pixel or two where the new edge meets the old one, a faint trace of the old break line, and a tiny dark speck at the gum end, visible only when zoomed in. Not tested on real chipped teeth, molars or tilted teeth.
 
 Tried and dropped: moving the first and last tap onto the real outline automatically (looking across the outline a little behind each end and snapping to where the enamel stops). On the 106 simulated breaks, with taps that were already exact, it moved 45 to 49 % of the ends and made 37 to 41 % of them worse; on shaky taps it improved and worsened about the same number. The outline found from colour alone is not reliable enough, so the engine takes the taps as given and the app relies on the person zooming in before tapping.
+
+## Missing tooth from the matching tooth, and direct handling of the photo
+
+Added the missing-tooth tool (`docs/MISSING_TOOTH.md`) with a fictional demo. Repair marks can be dragged after the repair. The photo can be moved with one finger and zoomed with two while a tool is active, and both tools are available in the expanded view. Exported cases are now version 5; versions 1 to 4 still open.

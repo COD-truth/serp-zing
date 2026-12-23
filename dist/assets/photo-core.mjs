@@ -51,13 +51,22 @@ export function validateRepair(r){
  if(!r||!validPoint(r.a)||!validPoint(r.b)||Math.hypot(r.a[0]-r.b[0],r.a[1]-r.b[1])<.02)throw new Error('invalid-repair');
  return {a:r.a.slice(),b:r.b.slice()};
 }
+// Missing teeth filled with a copy of a matching tooth: two marks on the gap at the gum line, one on the matching tooth, and small adjustments.
+export const MAX_COPIES=8;
+export function validateCopy(c){
+ const range=(value,fallback,low,high)=>{const n=value===undefined?fallback:value;if(!Number.isFinite(n)||n<low||n>high)throw new Error('invalid-copy');return n;};
+ if(!c||!validPoint(c.a)||!validPoint(c.b)||!validPoint(c.donor)||Math.hypot(c.a[0]-c.b[0],c.a[1]-c.b[1])<.01)throw new Error('invalid-copy');
+ for(const key of ['mirror','gum'])if(c[key]!==undefined&&typeof c[key]!=='boolean')throw new Error('invalid-copy');
+ return {a:c.a.slice(),b:c.b.slice(),donor:c.donor.slice(),mirror:c.mirror??true,gum:c.gum??true,width:range(c.width,1,.6,1.5),height:range(c.height,1,.6,1.5),tone:range(c.tone,1,.7,1.3),shift:range(c.shift,0,-1,1),side:range(c.side,0,-1,1)};
+}
 export function validateCase(x){
- if(!x||x.format!=='serp-zing-photo-case'||![1,2,3,4].includes(x.version)||!x.photos||!TREATMENTS.includes(x.treatment)||typeof x.alias!=='string'||x.alias.length>80||typeof x.notes!=='string'||x.notes.length>2000||!(x.fee===null||Number.isInteger(x.fee)&&x.fee>=0&&x.fee<=100000000)||typeof x.demo!=='boolean')throw new Error('invalid-case');
+ if(!x||x.format!=='serp-zing-photo-case'||![1,2,3,4,5].includes(x.version)||!x.photos||!TREATMENTS.includes(x.treatment)||typeof x.alias!=='string'||x.alias.length>80||typeof x.notes!=='string'||x.notes.length>2000||!(x.fee===null||Number.isInteger(x.fee)&&x.fee>=0&&x.fee<=100000000)||typeof x.demo!=='boolean')throw new Error('invalid-case');
  const photos={};for(const key of x.version===1?VIEWS.slice(0,2):VIEWS){const p=x.photos[key];if(p===null||p===undefined){photos[key]=null;continue;}
   if(typeof p.image!=='string'||p.image.length>6*1024*1024||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(p.image)||!Array.isArray(p.edits)||p.edits.length>24)throw new Error('invalid-case');
   photos[key]={image:p.image,edits:p.edits.map(validateEdit)};
   if(x.version>=3&&p.prosthesis!=null)photos[key].prosthesis=validatePhotoAppliance(p.prosthesis);
   if(x.version>=4&&p.repair!=null)photos[key].repair=validateRepair(p.repair);
+  if(x.version>=5&&p.copies!=null){if(!Array.isArray(p.copies)||p.copies.length>MAX_COPIES)throw new Error('invalid-case');photos[key].copies=p.copies.map(validateCopy);}
  }
  if(!VIEWS.some(key=>photos[key]))throw new Error('invalid-case');
  return {format:x.format,version:x.version,photos,alias:x.alias,notes:x.notes,treatment:x.treatment,fee:x.fee,demo:x.demo};
