@@ -19,7 +19,12 @@ test('scaling turns yellow deposits into enamel and leaves gum, clean enamel and
 test('brown tissue touching a dark cavity is left by the scaling until the dentist taps it as tartar',()=>{
  const im=scene((x,y)=>Math.hypot(x-150,y-150)<12?[70,46,28]:Math.hypot(x-150,y-150)<20?[176,128,70]:null),auto=scaleTeeth(im,colours,1).image,tapped=scaleTeeth(im,colours,1,[[150/W,150/H]]).image;
  assert.ok(at(auto,150,150)[0]<90,'cavity still visible');assert.ok(at(tapped,150,150)[0]>150,'the tapped spot is cleaned');
- assert.deepEqual(validatePlan({scaling:.8,teeth:[],spots:[[.5,.5]]}).spots,[[.5,.5]]);assert.throws(()=>validatePlan({scaling:.8,teeth:[],spots:[[2,.5]]}));
+ assert.deepEqual(validatePlan({scaling:.8,teeth:[],spots:[[.5,.5]]}).spots,[[.5,.5]]);assert.throws(()=>validatePlan({scaling:.8,teeth:[],spots:[[2,.5]]}));assert.throws(()=>validatePlan({scaling:.8,teeth:[],keeps:[[2,.5]]}));
+});
+test('dirt at the neck of a lower tooth goes without a tap, and comes back when the dentist says it is decay',()=>{
+ const flip=scene((x,y)=>y<92?[150,96,44]:null),data=new Uint8ClampedArray(flip.data.length);for(let y=0;y<H;y++)data.set(flip.data.subarray((H-1-y)*W*4,(H-y)*W*4),y*W*4);
+ const im={data,width:W,height:H},y=H-1-84,clean=scaleTeeth(im,colours,1),kept=scaleTeeth(im,colours,1,[],[[150/W,y/H]]);
+ assert.ok(clean.mask[y*W+150]>150&&at(clean.image,150,y)[2]>110,'cleaned: '+at(clean.image,150,y));assert.ok(kept.mask[y*W+150]<30&&at(kept.image,150,y)[2]<70,'brought back');
 });
 test('a composite fills the decay with matching enamel and keeps the healthy part as photographed',()=>{
  const im=scene((x,y)=>Math.hypot(x-168,y-145)<13?[52,34,24]:null),r=restoreTooth(im,library,item,colours);assert.ok(r.ok);

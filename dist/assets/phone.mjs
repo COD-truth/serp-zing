@@ -1,5 +1,5 @@
 import {bindBridgeInspection} from './bridge-inspection.mjs?v=0.20';
-import {VIEWS,SHADES,MAX_EDGE,MAX_IMAGE_BYTES,MAX_CASE_BYTES,clamp,fitPhoto,imagePoint,validPoint,validMask,validateCase,validateEdit,validateRepair,validateCopy,validatePlan,PLAN_TEETH,MAX_COPIES,tintPixels,SCAN_LIBRARY} from './photo-core.mjs?v=0.27';
+import {VIEWS,SHADES,MAX_EDGE,MAX_IMAGE_BYTES,MAX_CASE_BYTES,clamp,fitPhoto,imagePoint,validPoint,validMask,validateCase,validateEdit,validateRepair,validateCopy,validatePlan,PLAN_TEETH,MAX_COPIES,tintPixels,SCAN_LIBRARY} from './photo-core.mjs?v=0.28';
 import {emptyPhotos,photoBlobForDecode} from './capture-core.mjs?v=0.17';
 import {PHOTO_APPLIANCES,validatePhotoAppliance,photoAppliancePose,drawPhotoAppliance} from './photo-prosthesis.mjs?v=0.17';
 import {bridgeGuidePositions,createPhotoMeshRenderer} from './photo-mesh-sprites.mjs?v=0.20';
@@ -7,7 +7,7 @@ import {mountGuidedCamera} from './guided-camera.mjs?v=0.17';
 import {enamelBandLevel,enamelPhotoDetail,readEnamelProfile,readEnamelReference} from './enamel-photo.mjs?v=0.24';
 import {repairBrokenTooth,repairByEdge,REPAIR_REASONS} from './edge-repair.mjs?v=0.23';
 import {copyTooth,COPY_REASONS} from './tooth-copy.mjs?v=0.25';
-import {photoColours,crownColours,scaleTeeth,restoreTooth,toothFrame,fittedOutline,naturalRatio} from './treatment.mjs?v=0.27';
+import {photoColours,crownColours,scaleTeeth,restoreTooth,toothFrame,fittedOutline,naturalRatio} from './treatment.mjs?v=0.28';
 const $=id=>document.getElementById(id),canvas=$('photoCanvas'),viewport=$('photoViewport');
 const S={photos:emptyPhotos(),view:'face',compare:'before',split:.5,zoom:1,pan:[0,0],tool:'idle',draft:[],selected:null,expanded:false,busy:false,demo:false,gallery:false,applianceStart:null,repairEdge:[],copyMarks:[],copyIndex:null,planMarks:[],planIndex:null,applianceOutside:'front',bridgeGuides:true};
 let lang='fr',renderFrame=0,rect=null,drag=null,toastTimer;
@@ -124,7 +124,7 @@ function drawPlan(g,p){
  const W=p.base.width,H=p.base.height,plan=p.plan;if(!plan.scaling&&!plan.teeth.length)return;
  let im=g.getImageData(0,0,W,H);const colours=p.colours??=photoColours({data:g.getImageData(0,0,W,H).data,width:W,height:H});
  if(plan.scaling){
-  const key=JSON.stringify([plan.scaling,plan.spots,p.repair,p.copies]);if(p.scaled?.key!==key)p.scaled={key,data:scaleTeeth(im,colours,plan.scaling,plan.spots).image.data};
+  const key=JSON.stringify([plan.scaling,plan.spots,plan.keeps,p.repair,p.copies]);if(p.scaled?.key!==key){const r=scaleTeeth(im,colours,plan.scaling,plan.spots,plan.keeps);p.scaled={key,data:r.image.data,mask:r.mask};}
   im=new ImageData(new Uint8ClampedArray(p.scaled.data),W,H);
  }
  if(library)for(const kind of ['composite','crown']){if(p.stage<(kind==='crown'?3:2))continue;
@@ -338,7 +338,7 @@ function refresh(){
  const treated=activeTooth(),planHint=[tr('1/2 · Touchez le milieu du collet, à la gencive.','1/2 · Tap the middle of the neck, at the gum.'),tr('2/2 · Touchez le milieu du bord libre.','2/2 · Tap the middle of the biting edge.')][Math.min(1,S.planMarks.length)],steps=p?planSteps(p):[];
  $('photoPlan').hidden=!has;$('addPlanTooth').disabled=!has||S.busy;onScreen('addPlanTooth',S.tool==='plan');onScreen('quickPlan',S.tool==='plan');$('quickPlan').disabled=!has||S.busy;
  $('planScaling').disabled=!has||S.busy;$('planScaling').checked=!!p?.plan.scaling;$('planScalingAmount').disabled=!p?.plan.scaling||S.busy;
- const cleanHint=tr('Touchez le tartre brun qui reste. Ne touchez pas une carie.','Tap brown tartar that is left. Do not tap decay.');$('cleanSpot').hidden=!p?.plan.scaling;$('cleanSpot').disabled=S.busy;onScreen('cleanSpot',S.tool==='clean');$('cleanSpot').textContent=S.tool==='clean'?tr('Terminer','Done'):tr('Enlever le tartre restant','Remove leftover tartar');$('undoSpot').hidden=!p?.plan.scaling||!p.plan.spots?.length;$('undoSpot').disabled=S.busy;
+ const cleanHint=tr('Touchez le tartre qui reste pour l’enlever. Touchez une zone nettoyée pour la remettre si c’est une carie.','Tap tartar that is left to remove it. Tap a cleaned place to bring it back if it is decay.');$('cleanSpot').hidden=!p?.plan.scaling;$('cleanSpot').disabled=S.busy;onScreen('cleanSpot',S.tool==='clean');$('cleanSpot').textContent=S.tool==='clean'?tr('Terminer','Done'):tr('Corriger le détartrage','Correct the scaling');$('undoSpot').hidden=!p?.plan.scaling||!(p.plan.spots?.length||p.plan.keeps?.length);$('undoSpot').disabled=S.busy;
  $('planFine').hidden=!has||!(S.tool==='plan'||treated);$('planToneRow').hidden=$('removePlanTooth').hidden=!treated;$('planHint').textContent=S.tool==='plan'?tr('Choisissez la dent et le soin. ','Choose the tooth and the treatment. ')+planHint:tr('Tirez les points pour ajuster, ou la dent pour la déplacer.','Drag the dots to adjust, or the tooth to move it.');
  $('planStatus').textContent=S.tool==='plan'?planHint:S.tool==='clean'?cleanHint:steps.length?tr('Étapes : ','Steps: ')+steps.map(stepName).join(' → '):tr('Aucune étape sur cette photo.','No step on this photo.');
  const teethList=$('planList');teethList.replaceChildren();p?.plan.teeth.forEach((t,i)=>{const b=el('button',t.n+' · '+(t.kind==='crown'?tr('couronne','crown'):'composite'),'button');b.type='button';b.setAttribute('aria-pressed',String(i===S.planIndex));b.disabled=S.busy;b.onclick=()=>{dropTools();S.tool='idle';S.compare='after';p.stage=3;p.edited=null;selectTooth(i===S.planIndex?null:i);refresh();};teethList.append(b);});
@@ -440,7 +440,11 @@ canvas.addEventListener('pointerup',event=>{
  if(S.tool==='repair'){void placeRepairPoint(current(),point);return;}
  if(S.tool==='copy'){void placeCopyPoint(current(),point);return;}
  if(S.tool==='plan'){void placePlanPoint(current(),point);return;}
- if(S.tool==='clean'){const p=current(),stage=p.stage,spots=[...(p.plan.spots??[]),point];if(spots.length<=60){changePlan(p,{...p.plan,spots});p.stage=stage;}refresh();return;}
+ if(S.tool==='clean'){
+  // one tap: brown that is left is cleaned; a place that was cleaned is brought back
+  const p=current(),stage=p.stage,W=p.base.width,H=p.base.height,done=(p.scaled?.mask[Math.min(H-1,Math.floor(point[1]*H))*W+Math.min(W-1,Math.floor(point[0]*W))]??0)>90,away=q=>Math.hypot(q[0]-point[0],(q[1]-point[1])*H/W)>.024;
+  let spots=(p.plan.spots??[]).filter(away),keeps=(p.plan.keeps??[]).filter(away);if(done)keeps=[...keeps,point];else spots=[...spots,point];
+  if(spots.length<=60&&keeps.length<=60){changePlan(p,{...p.plan,spots,keeps});p.stage=stage;}refresh();return;}
  if(S.tool==='idle'&&S.compare!=='before'){const p=current(),teeth=p?.plan.teeth??[],hit=p?teeth.findLastIndex(t=>p.stage>=(t.kind==='crown'?3:2)&&insideShape(fittedOutline(t,p.base.width,p.base.height),point)):-1;if(hit>=0||S.planIndex!==null){selectTooth(hit>=0?hit:null);refresh();return;}}
  if(S.tool==='idle'&&S.compare!=='before'){const fits=current()?.copyFits??[],i=fits.findLastIndex(f=>f.ok&&insideShape(f.shape,point));if(i>=0||S.copyIndex!==null){selectCopy(i>=0?i:null);refresh();return;}}
  if(S.tool==='enamel'){
@@ -546,7 +550,7 @@ $('bridgeGuides').onchange=event=>{S.bridgeGuides=event.target.checked;queueDraw
 $('removeAppliance').onclick=()=>{const p=current();if(!p)return;p.prosthesis=null;p.edited=null;S.tool='idle';S.applianceStart=null;S.compare=hasPreview(p)?'after':'before';refresh();$('placeAppliance').focus();};
 $('repairTooth').onclick=$('quickRepair').onclick=()=>beginTool('repair');$('adjustRepair').onclick=()=>beginTool('adjust');$('addCopy').onclick=$('quickCopy').onclick=()=>beginTool('copy');
 $('addPlanTooth').onclick=$('quickPlan').onclick=()=>beginTool('plan');
-$('cleanSpot').onclick=()=>beginTool('clean');$('undoSpot').onclick=()=>{const p=current(),stage=p?.stage;if(!p?.plan.spots?.length)return;changePlan(p,{...p.plan,spots:p.plan.spots.slice(0,-1)});p.stage=stage;refresh();};
+$('cleanSpot').onclick=()=>beginTool('clean');$('undoSpot').onclick=()=>{const p=current(),stage=p?.stage;if(!p)return;changePlan(p,{...p.plan,spots:[],keeps:[]});p.stage=stage;refresh();};
 const setScaling=()=>{const p=current();if(!p)return;dropTools();S.tool='idle';changePlan(p,{...p.plan,scaling:$('planScaling').checked?Number($('planScalingAmount').value)/100:0});refresh();};$('planScaling').onchange=setScaling;$('planScalingAmount').onchange=setScaling;
 $('planTooth').onchange=()=>{if(activeTooth())updateTooth({n:Number($('planTooth').value)});};$('planKind').onchange=()=>{if(activeTooth())updateTooth({kind:$('planKind').value});};$('planTone').onchange=()=>updateTooth({tone:Number($('planTone').value)/100});
 $('removePlanTooth').onclick=()=>{const p=current();if(!activeTooth())return;const teeth=p.plan.teeth.filter((_,i)=>i!==S.planIndex);S.planIndex=null;changePlan(p,{...p.plan,teeth});refresh();$('addPlanTooth').focus();};
