@@ -6,17 +6,22 @@ src=root/'dist'; a=src/'assets'
 html=(src/'index.html').read_text();css=(a/'phone.css').read_text()
 asset=lambda n:b64encode((a/n).read_bytes()).decode('ascii')
 body=[]
-for n in ['edge-repair','capture-core','photo-prosthesis','enamel-photo','photo-models/meta','photo-mesh-sprites','bridge-inspection','photo-core','guided-camera','phone']:
+for n in ['edge-repair','tooth-copy','capture-core','photo-prosthesis','enamel-photo','photo-models/meta','photo-mesh-sprites','bridge-inspection','photo-core','guided-camera','phone']:
  s=(a/(n+'.mjs')).read_text()
  s=re.sub(r'^import [^\n]*\n|^export \{[^\n]*\};\n','',s,flags=re.M)
  s=re.sub(r'^export ', '', s,flags=re.M)
  if n=='edge-repair':
   # Its helpers (clamp, median, dilate...) share names with other modules, so it stays in a scope of its own.
   assert not re.search(r'^import ',s,flags=re.M)
-  s='const {repairBrokenTooth,repairByEdge,REPAIR_REASONS}=(()=>{\n'+s+'\nreturn {repairBrokenTooth,repairByEdge,REPAIR_REASONS};\n})();'
+  s='const {repairBrokenTooth,repairByEdge,REPAIR_REASONS,labPlanes}=(()=>{\n'+s+'\nreturn {repairBrokenTooth,repairByEdge,REPAIR_REASONS,labPlanes};\n})();'
+ if n=='tooth-copy':
+  s='const {copyTooth,COPY_REASONS}=(()=>{\n'+s+'\nreturn {copyTooth,COPY_REASONS};\n})();'
  if n=='guided-camera':
   s=s.replace("const r=await fetch('./assets/model-upper.webp');if(!r.ok)throw new Error('practice-image');", "const r={blob:async()=>embeddedPhoto(upperImage)};")
  if n=='phone':
+  gap="const file=await fetch('./assets/demo-gap.webp');if(!file.ok)throw new Error();S.photos.mouth=await withImage(await file.blob(),normalizeImage);"
+  assert gap in s
+  s=s.replace(gap,'S.photos.mouth=await withImage(embeddedPhoto(gapImage),normalizeImage);')
   sprites={f.stem:'data:image/webp;base64,'+asset('photo-models/'+f.name) for f in (a/'photo-models').glob('*.webp')}
   inspection={mode:'data:'+mime+';base64,'+asset(name) for mode,mime,name in [('after','image/webp','ridge-after.webp'),('lifted','image/webp','ridge-lifted.webp'),('section','image/svg+xml','bridge-section.svg')]}
   assert 'const BRIDGE_INSPECTION_INLINE={};' in s
@@ -33,7 +38,7 @@ html=html.replace('class="mark" href="./"','class="mark" href="#photoHome"').rep
 html=html.replace('data-en="Private workspace">Espace privé','data-en="Offline photo studio">Studio photo hors ligne')
 html=html.replace('data-en="Use the phone camera or select a photo. Start with any view.">Utilisez l’appareil photo du téléphone ou choisissez une image. Commencez par la vue de votre choix.', 'data-en="Take a photo or choose one from your gallery. If the camera does not open, use your phone’s Camera app first. This file includes the photo studio only.">Prenez une photo ou choisissez-la dans la galerie. Si la caméra ne s’ouvre pas, utilisez d’abord l’application Appareil photo du téléphone. Ce fichier contient le studio photo uniquement.')
 for key in ['face','mouth','upper']:html=html.replace(f'id="{key}CameraButton"',f'id="{key}CameraButton" hidden')
-js='(()=>{\n"use strict";\n'+f'const demoImage="{asset("demo-phone.webp")}",upperImage="{asset("model-upper.webp")}";\n'+'function embeddedPhoto(b64){return new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],{type:"image/webp"});}\n'+'\n'.join(body)+'\n})();'
+js='(()=>{\n"use strict";\n'+f'const demoImage="{asset("demo-phone.webp")}",upperImage="{asset("model-upper.webp")}",gapImage="{asset("demo-gap.webp")}";\n'+'function embeddedPhoto(b64){return new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],{type:"image/webp"});}\n'+'\n'.join(body)+'\n})();'
 assert 'fetch(' not in js and '</script' not in js.casefold()
 html=re.sub(r'<script type="module" src="[^\"]+"></script>',lambda _:'<script>'+js+'</script>',html,count=1)
 assert html.count('<script>')==1 and 'connect-src \'none\'' in html
