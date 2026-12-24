@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {photoColours,scaleTeeth,restoreTooth,fittedOutline,naturalRatio,UPPER_TEETH} from '../dist/assets/treatment.mjs';
-import {validateCase,validatePlan,PLAN_TEETH} from '../dist/assets/photo-core.mjs';
+import {photoColours,scaleTeeth,restoreTooth,restoreSpan,spanTeeth,SPAN_TEETH,fittedOutline,naturalRatio,UPPER_TEETH} from '../dist/assets/treatment.mjs';
+import {validateCase,validatePlan,PLAN_TEETH,SPAN_ORDER} from '../dist/assets/photo-core.mjs';
 
 const W=300,H=260,enamel=[226,210,184],gum=[196,112,112];
 function scene(paint=()=>null){const data=new Uint8ClampedArray(W*H*4);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let c=y<90?gum:[34,18,20];const u=Math.abs(x-150)/42,v=Math.abs(y-135)/62;if(u**3+v**3<=1)c=paint(x,y)??enamel;data.set([...c,255],(y*W+x)*4);}return {data,width:W,height:H};}
@@ -13,7 +13,7 @@ const at=(im,x,y)=>[...im.data.slice((y*W+x)*4,(y*W+x)*4+3)],patchAt=(p,x,y)=>[.
 test('the enamel and gum colours are read from the photo',()=>{const c=photoColours(scene());assert.ok(c.found&&near(c.enamel,enamel,3)&&near(c.gum,gum,3));});
 test('scaling turns yellow deposits into enamel and leaves gum, clean enamel and dark decay alone',()=>{
  const im=scene((x,y)=>y<95?[205,150,70]:Math.hypot(x-150,y-150)<9?[52,34,24]:null),before=im.data.slice(),{image}=scaleTeeth(im,colours,1);
- assert.deepEqual(im.data,before);const p=at(image,150,86);assert.ok(p[2]>at(im,150,86)[2]+50,'the deposit lost its yellow colour');
+ assert.deepEqual(im.data,before);const p=at(image,150,80);assert.ok(p[2]>at(im,150,80)[2]+40,'the deposit lost its yellow colour');
  for(const [x,y] of [[20,20],[150,125],[150,150],[20,220]])assert.deepEqual(at(image,x,y),at(im,x,y));
 });
 test('brown tissue touching a dark cavity is left by the scaling until the dentist taps it as tartar',()=>{
@@ -22,8 +22,8 @@ test('brown tissue touching a dark cavity is left by the scaling until the denti
  assert.deepEqual(validatePlan({scaling:.8,teeth:[],spots:[[.5,.5]]}).spots,[[.5,.5]]);assert.throws(()=>validatePlan({scaling:.8,teeth:[],spots:[[2,.5]]}));assert.throws(()=>validatePlan({scaling:.8,teeth:[],keeps:[[2,.5]]}));
 });
 test('dirt at the neck of a lower tooth goes without a tap, and comes back when the dentist says it is decay',()=>{
- const flip=scene((x,y)=>y<92?[150,96,44]:null),data=new Uint8ClampedArray(flip.data.length);for(let y=0;y<H;y++)data.set(flip.data.subarray((H-1-y)*W*4,(H-y)*W*4),y*W*4);
- const im={data,width:W,height:H},y=H-1-84,clean=scaleTeeth(im,colours,1),kept=scaleTeeth(im,colours,1,[],[[150/W,y/H]]);
+ const flip=scene((x,y)=>y<82?[150,96,44]:null),data=new Uint8ClampedArray(flip.data.length);for(let y=0;y<H;y++)data.set(flip.data.subarray((H-1-y)*W*4,(H-y)*W*4),y*W*4);
+ const im={data,width:W,height:H},y=H-1-78,clean=scaleTeeth(im,colours,1),kept=scaleTeeth(im,colours,1,[],[[150/W,y/H]]);
  assert.ok(clean.mask[y*W+150]>150&&at(clean.image,150,y)[2]>110,'cleaned: '+at(clean.image,150,y));assert.ok(kept.mask[y*W+150]<30&&at(kept.image,150,y)[2]<70,'brought back');
 });
 test('a composite fills the decay with matching enamel and keeps the healthy part as photographed',()=>{
@@ -41,4 +41,27 @@ test('a version 6 case keeps the treatment steps; bad plans are refused',()=>{
  const plan={scaling:.8,teeth:[item]},file=(p,version=6)=>({format:'serp-zing-photo-case',version,photos:{mouth:{image:'data:image/jpeg;base64,/9j/2Q==',edits:[],plan:p}},alias:'',notes:'',fee:null,demo:false,treatment:'crown'});
  assert.deepEqual(validateCase(file(plan)).photos.mouth.plan,validatePlan(plan));assert.equal(validateCase(file(plan,5)).photos.mouth.plan,undefined);
  for(const bad of [{scaling:2,teeth:[]},{scaling:0,teeth:[item,item]},{teeth:[{...item,n:36}]},{teeth:[{...item,kind:'x'}]},{teeth:[{...item,left:9}]},{teeth:[{...item,edge:item.neck}]}])assert.throws(()=>validateCase(file(bad)),/invalid/);
+});
+
+const span={from:12,to:22,kind:'bridge',left:[.2,.36],right:[.8,.36],gum:[.5,.33],edge:[.5,.72],tone:1,flange:.2};
+test('scaling refuses a view without gum, so a cavity seen from above is never erased',()=>{
+ const im=scene((x,y)=>Math.hypot(x-150,y-135)<18?[190,120,50]:null),r=scaleTeeth(im,{enamel,gum:null,found:true},1);
+ assert.equal(r.warning,'no-gum');assert.equal(r.changed,0);assert.deepEqual([...r.image.data],[...im.data]);
+});
+test('a bridge fills the whole span with teeth in order and leaves the rest of the photo alone',()=>{
+ const f=spanTeeth(span,W,H);assert.deepEqual(f.teeth.map(t=>t.n),[12,11,21,22]);const x=f.teeth.map(t=>t.neck[0]);assert.ok(x.every((v,i)=>!i||v>x[i-1]));
+ const wide=f.teeth.map(t=>(t.left+t.right)*Math.hypot((t.edge[0]-t.neck[0])*W,(t.edge[1]-t.neck[1])*H));assert.ok(wide[1]>wide[0]&&wide[2]>wide[3],'centrals are wider than laterals');
+ const im=scene(),before=im.data.slice(),r=restoreSpan(im,library,span,colours);assert.ok(r.ok);assert.deepEqual(im.data,before);
+ for(const t of f.teeth){const q=at(r.image,Math.round((t.neck[0]+t.edge[0])/2*W),Math.round((t.neck[1]+t.edge[1])/2*H));assert.ok(near(q,enamel,26),t.n+': '+q);}
+ for(const [a,b] of [[5,5],[295,5],[5,255],[295,255],[150,250]])assert.deepEqual(at(r.image,a,b),at(im,a,b));
+ assert.equal(restoreSpan(im,library,{...span,right:[.22,.36]},colours).ok,false,'too short');
+});
+test('a partial denture adds a pink base above the teeth, a bridge does not',()=>{
+ const im=scene(),y=Math.round(.27*H),p=restoreSpan(im,library,{...span,kind:'partial',flange:.4},colours).image,b=restoreSpan(im,library,span,colours).image;
+ const q=at(p,150,y);assert.notDeepEqual(q,at(im,150,y));assert.ok(q[0]>q[1]*1.3,'pink: '+q);assert.deepEqual(at(b,150,30),at(im,150,30));
+});
+test('a version 7 case keeps bridges and dentures; bad ones are refused',()=>{
+ assert.deepEqual(SPAN_TEETH,SPAN_ORDER);const plan={scaling:.5,teeth:[],spans:[span]};assert.deepEqual(validatePlan(plan).spans,[span]);assert.equal(validatePlan({scaling:0,teeth:[]}).spans,undefined);
+ for(const bad of [{...span,from:22,to:12},{...span,to:36},{...span,kind:'implant'},{...span,left:[2,0]},{...span,edge:span.gum},{...span,flange:3}])assert.throws(()=>validatePlan({scaling:0,teeth:[],spans:[bad]}),/invalid/);
+ assert.throws(()=>validatePlan({scaling:0,teeth:[],spans:[span,span,span]}),/invalid/);
 });

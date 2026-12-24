@@ -19,7 +19,7 @@ for n in ['edge-repair','tooth-copy','treatment','capture-core','photo-prosthesi
  if n=='guided-camera':
   s=s.replace("const r=await fetch('./assets/model-upper.webp');if(!r.ok)throw new Error('practice-image');", "const r={blob:async()=>embeddedPhoto(upperImage)};")
  if n=='treatment':
-  names='photoColours,crownColours,scaleTeeth,restoreTooth,toothFrame,fittedOutline,naturalRatio'
+  names='photoColours,crownColours,scaleTeeth,restoreTooth,restoreSpan,spanTeeth,toothFrame,fittedOutline,naturalRatio'
   s='const {'+names+'}=(()=>{\n'+s+'\nreturn {'+names+'};\n})();'
  if n=='phone':
   for old,new in (("const steps=await fetch('./assets/demo-plan.webp');if(!steps.ok)throw new Error();S.photos.mouth=await withImage(await steps.blob(),",'S.photos.mouth=await withImage(embeddedPhoto(planImage),'),("const r=await fetch('./assets/demo-phone.webp');if(!r.ok)throw new Error('library');",'const r={blob:async()=>embeddedPhoto(demoImage)};')):

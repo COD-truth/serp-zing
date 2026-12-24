@@ -61,6 +61,7 @@ export function validateCopy(c){
 }
 // Treatment steps: scaling (0 = none) and one entry per treated upper front tooth. left and right are half-widths in tooth heights.
 export const PLAN_TEETH=[13,12,11,21,22,23];
+export const SPAN_ORDER=[14,13,12,11,21,22,23,24];
 export function validatePlan(p){
  const num=(v,low,high)=>{if(!Number.isFinite(v)||v<low||v>high)throw new Error('invalid-plan');return v;};
  if(!p||!Array.isArray(p.teeth)||p.teeth.length>PLAN_TEETH.length)throw new Error('invalid-plan');
@@ -69,10 +70,14 @@ export function validatePlan(p){
   seen.add(t.n);return {n:t.n,kind:t.kind,neck:t.neck.slice(),edge:t.edge.slice(),left:num(t.left,.08,1.2),right:num(t.right,.08,1.2),tone:num(t.tone??1,.7,1.3)};
  });
  const spots=p.spots??[],keeps=p.keeps??[];for(const list of [spots,keeps])if(!Array.isArray(list)||list.length>60||!list.every(validPoint))throw new Error('invalid-plan');
- return {scaling:num(p.scaling??0,0,1),teeth,...(spots.length?{spots:spots.map(q=>q.slice())}:{}),...(keeps.length?{keeps:keeps.map(q=>q.slice())}:{})};
+ // several teeth at once: a bridge or a removable partial denture
+ const spans=p.spans??[];if(!Array.isArray(spans)||spans.length>2)throw new Error('invalid-plan');
+ const list=spans.map(t=>{const a=SPAN_ORDER.indexOf(t?.from),b=SPAN_ORDER.indexOf(t?.to);if(a<0||b<=a||!['bridge','partial'].includes(t.kind)||!['left','right','gum','edge'].every(k=>validPoint(t[k]))||Math.hypot(t.left[0]-t.right[0],t.left[1]-t.right[1])<.04||Math.hypot(t.gum[0]-t.edge[0],t.gum[1]-t.edge[1])<.02)throw new Error('invalid-plan');
+  return {from:t.from,to:t.to,kind:t.kind,left:t.left.slice(),right:t.right.slice(),gum:t.gum.slice(),edge:t.edge.slice(),tone:num(t.tone??1,.7,1.3),flange:num(t.flange??.2,.05,.6)};});
+ return {scaling:num(p.scaling??0,0,1),teeth,...(list.length?{spans:list}:{}),...(spots.length?{spots:spots.map(q=>q.slice())}:{}),...(keeps.length?{keeps:keeps.map(q=>q.slice())}:{})};
 }
 export function validateCase(x){
- if(!x||x.format!=='serp-zing-photo-case'||![1,2,3,4,5,6].includes(x.version)||!x.photos||!TREATMENTS.includes(x.treatment)||typeof x.alias!=='string'||x.alias.length>80||typeof x.notes!=='string'||x.notes.length>2000||!(x.fee===null||Number.isInteger(x.fee)&&x.fee>=0&&x.fee<=100000000)||typeof x.demo!=='boolean')throw new Error('invalid-case');
+ if(!x||x.format!=='serp-zing-photo-case'||![1,2,3,4,5,6,7].includes(x.version)||!x.photos||!TREATMENTS.includes(x.treatment)||typeof x.alias!=='string'||x.alias.length>80||typeof x.notes!=='string'||x.notes.length>2000||!(x.fee===null||Number.isInteger(x.fee)&&x.fee>=0&&x.fee<=100000000)||typeof x.demo!=='boolean')throw new Error('invalid-case');
  const photos={};for(const key of x.version===1?VIEWS.slice(0,2):VIEWS){const p=x.photos[key];if(p===null||p===undefined){photos[key]=null;continue;}
   if(typeof p.image!=='string'||p.image.length>6*1024*1024||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(p.image)||!Array.isArray(p.edits)||p.edits.length>24)throw new Error('invalid-case');
   photos[key]={image:p.image,edits:p.edits.map(validateEdit)};

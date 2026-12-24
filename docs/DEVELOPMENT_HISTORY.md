@@ -138,3 +138,7 @@ Added the missing-tooth tool (`docs/MISSING_TOOTH.md`) with a fictional demo. Re
 ## Treatment steps
 
 Added scaling, composite and crown steps on the patient photo (`docs/TREATMENT_STEPS.md`), a step bar, step pictures in the report and a fictional demo. Copying a damaged matching tooth also copied its damage; these steps use healthy enamel from the app's own fictional photo instead. Exported cases are now version 6; versions 1 to 5 still open.
+
+## Bridge, partial denture and safer scaling
+
+Added a bridge or removable partial denture over several upper teeth (three taps, four handles). Scaling now refuses views without gum, ignores beard, lips and the empty mouth, and no longer touches deep stains far from the gum: stress tests had shown it whitening a cavity and grooves on molars seen from above. Exported cases are now version 7; versions 1 to 6 still open.

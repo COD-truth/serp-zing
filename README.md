@@ -77,7 +77,7 @@ npm test
 node tests/static-check.mjs
 ```
 
-Latest verification: 143 automated tests passed, and the broken-tooth demo and the three-tap flow were run in a real browser on the web app and on both offline files. Tests cover state, geometry, workflows, the calibration tool's arithmetic and the repository's patient-data guard; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
+Latest verification: 147 automated tests passed, and the broken-tooth demo and the three-tap flow were run in a real browser on the web app and on both offline files. Tests cover state, geometry, workflows, the calibration tool's arithmetic and the repository's patient-data guard; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
 
 The calibration tool needs Python 3 with numpy and Pillow; its tests skip themselves when those are missing.
 

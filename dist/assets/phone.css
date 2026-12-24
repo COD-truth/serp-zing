@@ -61,7 +61,7 @@ body{background:#eef3f5 linear-gradient(180deg,#e2edf0 0,#eef3f5 380px) no-repea
 @media(max-width:600px){.page>.bridge-case-entry{margin-top:16px}.bridge-case-entry b{padding:7px 13px}}
 @media(prefers-reduced-motion:reduce){.bridge-case-entry,.bridge-case-entry>img,.case-progress button,.button{transition:none}.bridge-case-entry:hover,.bridge-case-entry:hover>img{transform:none}}
 
-.photo-viewport canvas:is([data-tool=repair],[data-tool=copy],[data-tool=plan],[data-tool=clean]){cursor:crosshair;touch-action:none}
+.photo-viewport canvas:is([data-tool=repair],[data-tool=copy],[data-tool=plan],[data-tool=clean],[data-tool=span]){cursor:crosshair;touch-action:none}
 .photo-viewport canvas:is([data-grab=true],[data-tool=adjust]){touch-action:none}
 .photo-viewport canvas[data-tool=idle][data-grab=true]{cursor:grab}
 .quick-tools{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 0 7px}.quick-tools p{margin:0;flex:1 1 190px;color:#17394a;font-weight:600;font-size:.93rem;min-height:1.3em}

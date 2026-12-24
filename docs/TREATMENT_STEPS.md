@@ -18,6 +18,20 @@
 - **Composite** covers only what is dark, brown, blue-grey or missing inside the marked outline, and takes the light and colour of the healthy part of the same tooth.
 - **Crown** covers the whole tooth, in the enamel colour of the teeth beside it. Healthy gum stays as photographed.
 
+## Bridge or removable partial denture
+
+1. Press **Bridge / denture**. Choose the first tooth, the last tooth and the type.
+2. Tap three points: one end at the gum, the other end at the gum, then where the biting edge should be in the middle.
+3. Drag the four dots to fit, or drag the teeth to move everything. Brightness and, for a denture, the height of the pink base can be changed.
+
+The teeth are drawn together on one gum curve and one biting edge, in the patient's enamel colour, with natural width differences between centrals, laterals and canines. What is left of old teeth inside the span is replaced by gum or dark mouth, taken from around it. A partial denture adds a pink base and two wire clasps, drawn only where a neighbouring tooth is there to hold them.
+
+## When scaling holds back
+
+- **No gum visible** (molars seen from above): nothing is changed, because a cavity cannot be told from a stain there.
+- **Few teeth found** (wide-open mouth): the app asks for a closer front photo.
+- Only areas near the gum on recognised teeth are cleaned. Where tartar filled the space between two teeth, a dark space can appear once it is gone.
+
 ## Limits
 
 - Checked by eye on one real public photo with severe decay and on the fictional demo. There is no measured accuracy, and no dentist has reviewed the results yet.
@@ -28,3 +42,4 @@
 - The pictures show a possible appearance. A dentist checks every one before a patient sees it.
 
 `dist/assets/demo-plan.webp` is the fictional demo photo with deposits, decay and a gap painted on.
+- Bridge and denture: upper teeth 14 to 24 only, front view. It is a picture, not a design: it does not check the bite, the strength of the supporting teeth, bone, or where clasps should really go. Checked by eye on one real public photo.
