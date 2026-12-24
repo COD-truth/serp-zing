@@ -26,6 +26,14 @@
 
 The teeth are drawn together on one gum curve and one biting edge, in the patient's enamel colour, with natural width differences between centrals, laterals and canines. What is left of old teeth inside the span is replaced by gum or dark mouth, taken from around it. A partial denture adds a pink base and two wire clasps, drawn only where a neighbouring tooth is there to hold them.
 
+The pink base takes its colour from the patient's own gum beside it.
+
+## Which treatments are possible?
+
+The dentist marks each upper tooth (16 to 26) as good, weak or missing. The app lists what could replace the weak and missing ones: a short bridge between the nearest good teeth, a long bridge over all good teeth, a removable partial denture, a complete denture. Each has its pillars and main cautions. **Draw on the photo** places one with three taps; up to six are kept, one is shown at a time, and the report shows them side by side.
+
+The list comes from simple rules on the marks only. It does not read the photo, rank the options or choose. No root-surface rule (Ante's law) is used: a published critical summary of a systematic review (PubMed 17594371) found no scientific evidence that requires it. X-rays, gum probing, mobility, the bite and the patient's wishes decide. Implants are mentioned but not drawn separately.
+
 ## When scaling holds back
 
 - **No gum visible** (molars seen from above): nothing is changed, because a cavity cannot be told from a stain there.
@@ -42,4 +50,4 @@ The teeth are drawn together on one gum curve and one biting edge, in the patien
 - The pictures show a possible appearance. A dentist checks every one before a patient sees it.
 
 `dist/assets/demo-plan.webp` is the fictional demo photo with deposits, decay and a gap painted on.
-- Bridge and denture: upper teeth 14 to 24 only, front view. It is a picture, not a design: it does not check the bite, the strength of the supporting teeth, bone, or where clasps should really go. Checked by eye on one real public photo.
+- Bridge and denture: upper teeth 16 to 26, front view; back teeth are simplified shapes. It is a picture, not a design: it does not check the bite, the strength of the supporting teeth, bone, or where clasps should really go. Checked by eye on one real public photo.

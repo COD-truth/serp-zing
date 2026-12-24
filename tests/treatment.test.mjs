@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {photoColours,scaleTeeth,restoreTooth,restoreSpan,spanTeeth,SPAN_TEETH,fittedOutline,naturalRatio,UPPER_TEETH} from '../dist/assets/treatment.mjs';
-import {validateCase,validatePlan,PLAN_TEETH,SPAN_ORDER} from '../dist/assets/photo-core.mjs';
+import {validateCase,validatePlan,PLAN_TEETH,SPAN_ORDER,treatmentOptions} from '../dist/assets/photo-core.mjs';
 
 const W=300,H=260,enamel=[226,210,184],gum=[196,112,112];
 function scene(paint=()=>null){const data=new Uint8ClampedArray(W*H*4);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let c=y<90?gum:[34,18,20];const u=Math.abs(x-150)/42,v=Math.abs(y-135)/62;if(u**3+v**3<=1)c=paint(x,y)??enamel;data.set([...c,255],(y*W+x)*4);}return {data,width:W,height:H};}
@@ -63,5 +63,24 @@ test('a partial denture adds a pink base above the teeth, a bridge does not',()=
 test('a version 7 case keeps bridges and dentures; bad ones are refused',()=>{
  assert.deepEqual(SPAN_TEETH,SPAN_ORDER);const plan={scaling:.5,teeth:[],spans:[span]};assert.deepEqual(validatePlan(plan).spans,[span]);assert.equal(validatePlan({scaling:0,teeth:[]}).spans,undefined);
  for(const bad of [{...span,from:22,to:12},{...span,to:36},{...span,kind:'implant'},{...span,left:[2,0]},{...span,edge:span.gum},{...span,flange:3}])assert.throws(()=>validatePlan({scaling:0,teeth:[],spans:[bad]}),/invalid/);
- assert.throws(()=>validatePlan({scaling:0,teeth:[],spans:[span,span,span]}),/invalid/);
+ assert.throws(()=>validatePlan({scaling:0,teeth:[],spans:Array(7).fill(span)}),/invalid/);
+});
+
+test('the finder lists possible treatments from the marked teeth and never picks one',()=>{
+ assert.deepEqual(treatmentOptions({}),[]);
+ const o=treatmentOptions({12:'weak',11:'missing',21:'missing',23:'missing'}),by=Object.fromEntries(o.map(x=>[x.id,x]));assert.deepEqual(o.map(x=>x.id),['bridge','long','partial','total']);
+ assert.deepEqual(by.bridge.pillars,[13,22,24]);assert.deepEqual(by.bridge.replaced,[12,11,21,23]);assert.deepEqual(by.bridge.notes,[]);assert.deepEqual([by.long.from,by.long.to],[15,25]);assert.deepEqual([by.partial.from,by.partial.to],[12,23]);assert.ok(by.total.notes.includes('extract'));
+ // no back tooth: no bridge there, and the partial denture says so
+ const free=treatmentOptions({24:'missing',25:'missing',26:'missing'});assert.deepEqual(free.map(x=>x.id),['partial','total']);assert.ok(free[0].notes.includes('freeend'));
+ const none=treatmentOptions(Object.fromEntries(SPAN_ORDER.map(n=>[n,'missing'])));assert.deepEqual(none.map(x=>x.id),['total']);assert.ok(!none[0].notes.includes('extract'));
+ assert.ok(treatmentOptions({13:'missing',12:'missing',11:'missing',21:'missing'})[0].notes.includes('long'));
+ for(const x of o)assert.doesNotThrow(()=>validatePlan({scaling:0,teeth:[],spans:[{...span,from:x.from,to:x.to,kind:x.kind,option:x.id}]}));
+});
+test('tooth marks and the shown option are kept in the case, bad ones refused',()=>{
+ const spans=[{...span,option:'bridge'},{...span,kind:'total',option:'total'}],p=validatePlan({scaling:0,teeth:[],spans,shown:0,status:{12:'weak'}});assert.equal(p.shown,0);assert.deepEqual(p.status,{12:'weak'});
+ assert.throws(()=>validatePlan({scaling:0,teeth:[],spans,shown:5}),/invalid/);assert.throws(()=>validatePlan({scaling:0,teeth:[],status:{12:'gold'}}),/invalid/);assert.throws(()=>validatePlan({scaling:0,teeth:[],status:{99:'weak'}}),/invalid/);
+});
+test('the denture base takes its colour from the gum beside it',()=>{
+ const mauve=[190,130,150],im=scene();for(let i=0;i<im.data.length;i+=4)if(im.data[i]===gum[0]&&im.data[i+1]===gum[1]&&im.data[i+2]===gum[2])im.data.set(mauve,i);
+ const r=restoreSpan(im,library,{...span,kind:'partial',flange:.3},colours).image,q=at(r,60,Math.round(.31*H));assert.ok(near(q,mauve,22),'base '+q);
 });

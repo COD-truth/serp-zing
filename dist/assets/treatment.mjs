@@ -28,7 +28,7 @@ const fuller=(k,depth)=>+k===1?1+.13*smooth(.5,.95,depth):1;
 const neckWide=(item,d)=>1+(item.full??0)*(1-smooth(.05,.62,d));
 const unitOf=item=>SHAPES[item.n%10].unit.map(([x,y])=>[clamp(x*neckWide(item,y),-.5,.5),y]);
 const SHAPES=Object.fromEntries(Object.entries(RAW).map(([k,P])=>{const c=curve(P),b=box(c),w=b.x1-b.x0,h=b.y1-b.y0;return [k,{...b,w,h,ratio:w/h,unit:c.map(([x,y])=>{const d=(y-b.y0)/h;return [clamp((x-(b.x0+b.x1)/2)/w*fuller(k,d),-.5,.5),d];})}];}));
-SHAPES[4]={...SHAPES[3]};
+SHAPES[4]={...SHAPES[3]};SHAPES[5]={...SHAPES[3]};SHAPES[6]={...SHAPES[3]};
 export const naturalRatio=n=>SHAPES[n%10].ratio;
 
 function sample(im,x,y,out){
@@ -248,19 +248,19 @@ export function restoreTooth(im,library,item,colours){
 // Step 3, several teeth at once: a fixed bridge or a removable partial denture, made for this mouth.
 // spec: {from, to (tooth numbers), left, right (the two ends at the gum line), gum (gum line in the middle), edge (biting edge in the middle),
 //        kind: 'bridge' | 'partial', tone}. Teeth share one gum curve, one edge curve and one shade, and keep natural proportions.
-export const SPAN_TEETH=[14,13,12,11,21,22,23,24];
-const VISIBLE={1:1,2:.77,3:.76,4:.62},LENGTH={1:1,2:.92,3:.95,4:.84},ZENITH={1:0,2:.045,3:-.01,4:.05};
+export const SPAN_TEETH=[16,15,14,13,12,11,21,22,23,24,25,26];
+const VISIBLE={1:1,2:.77,3:.76,4:.62,5:.52,6:.64},LENGTH={1:1,2:.92,3:.95,4:.84,5:.8,6:.72},ZENITH={1:0,2:.045,3:-.01,4:.05,5:.07,6:.1};
 export function spanTeeth(spec,W,H){
  const px=p=>[p[0]*W,p[1]*H],l=px(spec.left),r=px(spec.right),g=px(spec.gum),d=px(spec.edge),len=Math.hypot(r[0]-l[0],r[1]-l[1]),e=[(r[0]-l[0])/len,(r[1]-l[1])/len],v=[-e[1],e[0]];
  const local=p=>[(p[0]-l[0])*e[0]+(p[1]-l[1])*e[1],(p[0]-l[0])*v[0]+(p[1]-l[1])*v[1]],G=local(g),D=local(d),tall=D[1]-G[1];
  const list=SPAN_TEETH.slice(SPAN_TEETH.indexOf(spec.from),SPAN_TEETH.indexOf(spec.to)+1),sum=list.reduce((a,n)=>a+VISIBLE[n%10],0),bow=x=>{const t=x/len*2-1;return G[1]*(1-t*t);},edge=x=>{const t=x/len*2-1;return bow(x)+tall*(1-.07*t*t);};
  let x=0;const at=(a,b)=>[(l[0]+a*e[0]+b*v[0])/W,(l[1]+a*e[1]+b*v[1])/H];
- const teeth=list.map(n=>{const w=len*VISIBLE[n%10]/sum,c=x+w/2;x+=w;const top=bow(c)+tall*ZENITH[n%10],bottom=top+(edge(c)-top)*LENGTH[n%10],h=bottom-top;return {n,kind:'crown',neck:at(c,top),edge:at(c,bottom),left:w/2/h*1.03,right:w/2/h*1.03,tone:spec.tone??1,full:.2};});
+ const teeth=list.map(n=>{const w=len*VISIBLE[n%10]/sum,c=x+w/2;x+=w;const top=bow(c)+tall*ZENITH[n%10],bottom=top+(edge(c)-top)*LENGTH[n%10],h=bottom-top;return {n,kind:'crown',neck:at(c,top),edge:at(c,bottom),left:w/2/h*1.03,right:w/2/h*1.03,tone:(spec.tone??1)*[1,1,1,1,.96,.9,.82][n%10],full:.2};});
  return {teeth,len,tall,l,e,v,bow,edge,at};
 }
 export function restoreSpan(im,library,spec,colours){
  const {data,width:W,height:H}=im,f=spanTeeth(spec,W,H);if(!f.teeth.length||!(f.len>40)||!(f.tall>24))return {ok:false};
- const out={data:new Uint8ClampedArray(data),width:W,height:H},beside=crownColours(im,f.teeth,colours),shade={...beside,enamel:beside.enamel.map((c,k)=>c*.35+colours.enamel[k]*.65)},gum=colours.gum??[190,115,112],partial=spec.kind==='partial',{l,e,v,len,tall}=f,u=len/f.teeth.length;
+ const out={data:new Uint8ClampedArray(data),width:W,height:H},beside=crownColours(im,f.teeth,colours),shade={...beside,enamel:beside.enamel.map((c,k)=>c*.35+colours.enamel[k]*.65)},gum=colours.gum??[190,115,112],partial=spec.kind==='partial',total=spec.kind==='total',{l,e,v,len,tall}=f,u=len/f.teeth.length;
  const outlines=f.teeth.map(t=>fittedOutline(t,W,H).map(([x,y])=>[x*W,y*H])),near=[0,0];
  const X=[-1.3*u,len+1.3*u],Y=[-.75*tall,1.25*tall],cs=[[X[0],Y[0]],[X[1],Y[0]],[X[0],Y[1]],[X[1],Y[1]]].map(([a,b])=>[l[0]+a*e[0]+b*v[0],l[1]+a*e[1]+b*v[1]]);
  const x0=Math.max(0,Math.floor(Math.min(...cs.map(c=>c[0])))),x1=Math.min(W,Math.ceil(Math.max(...cs.map(c=>c[0])))),y0=Math.max(0,Math.floor(Math.min(...cs.map(c=>c[1])))),y1=Math.min(H,Math.ceil(Math.max(...cs.map(c=>c[1])))),w=x1-x0,h=y1-y0,n=w*h;
@@ -271,33 +271,34 @@ export function restoreSpan(im,library,spec,colours){
  old=blur(old,w,h,Math.max(1,.03*tall));{ // only groups that reach well below the gum line are teeth or roots; highlights on the gum are not
   const on=new Uint8Array(n),seen=new Uint8Array(n);for(let i=0;i<n;i++)on[i]=old[i]>.5?1:0;old=new Float32Array(n);
   for(let k=0;k<n;k++){if(!on[k]||seen[k])continue;const q=[k];seen[k]=1;let deep=0;for(let t=0;t<q.length;t++){const i=q[t],x=i%w,dx=x+x0-l[0],dy=((i/w)|0)+y0-l[1],a=dx*e[0]+dy*e[1],d=dx*v[0]+dy*v[1]-f.bow(clamp(a,0,len));if(d>.22*tall&&d<.8*tall&&a>.04*u&&a<len-.04*u)deep++;
-    for(const o of [x?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(o<0||o>=n||!on[o]||seen[o])continue;const ex=o%w+x0-l[0],ey=((o/w)|0)+y0-l[1],g=ex*v[0]+ey*v[1],ea=ex*e[0]+ey*e[1];if(g>f.edge(clamp(ea,0,len))+.02*tall||ea<-.02*u||ea>len+.02*u)continue;seen[o]=1;q.push(o);}}
+    for(const o of [x?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(o<0||o>=n||!on[o]||seen[o])continue;const ex=o%w+x0-l[0],ey=((o/w)|0)+y0-l[1],g=ex*v[0]+ey*v[1],ea=ex*e[0]+ey*e[1];if(g>f.edge(clamp(ea,0,len))+.02*tall||ea<-(g<f.bow(clamp(ea,0,len))+.3*tall?.14:.02)*u||ea>len+(g<f.bow(clamp(ea,0,len))+.3*tall?.14:.02)*u)continue;seen[o]=1;q.push(o);}}
    if(deep>.02*u*tall)for(const i of q)old[i]=1;}
   const wide=blur(old,w,h,Math.max(1,.07*tall)),warm=gum[2]/Math.max(1,gum[1])*.9; // brown rim of a root, darker than its middle
   for(let i=0;i<n;i++){const j=pos(i);const dx=i%w+x0-l[0],dy=((i/w)|0)+y0-l[1],d=dx*v[0]+dy*v[1]-f.bow(clamp(dx*e[0]+dy*e[1],0,len));if(wide[i]>.06&&((data[j+2]/Math.max(1,data[j+1])<warm&&data[j]>50)||(d>-.12*tall&&data[j]>140&&data[j+1]/data[j]>.8)))old[i]=1;}
   old=blur(old,w,h,Math.max(1,.045*tall));for(let i=0;i<n;i++)old[i]=smooth(.08,.5,old[i]);}
- let grain=new Float32Array(n);if(partial){let s=7;for(let i=0;i<n;i++){s=(s*1103515245+12345)&0x7fffffff;grain[i]=s/0x7fffffff-.5;}grain=blur(grain,w,h,Math.max(1,.018*tall));}
+ let grain=new Float32Array(n);if(partial||total){let s=7;for(let i=0;i<n;i++){s=(s*1103515245+12345)&0x7fffffff;grain[i]=s/0x7fffffff-.5;}grain=blur(grain,w,h,Math.max(1,.018*tall));}
  // the colour comes from the real gum around, pale mucosa included, never from teeth
- {const rim=blur(old,w,h,Math.max(1,.03*tall));for(let i=0;i<n;i++){const j=pos(i),r=data[j],g=data[j+1],b=data[j+2],dx=i%w+x0-l[0],dy=((i/w)|0)+y0-l[1],a=dx*e[0]+dy*e[1],d=dx*v[0]+dy*v[1]-f.bow(clamp(a,0,len));isGum[i]=rim[i]<.03&&d<.12*tall&&d>-.5*tall&&r>gum[0]*.72&&b/Math.max(1,g)>.93&&g/Math.max(1,r)<.86?1:0;if(rim[i]>.03)isDark[i]=0;}}
+ {const rim=blur(old,w,h,Math.max(1,.03*tall));for(let i=0;i<n;i++){const j=pos(i),r=data[j],g=data[j+1],b=data[j+2],dx=i%w+x0-l[0],dy=((i/w)|0)+y0-l[1],a=dx*e[0]+dy*e[1],d=dx*v[0]+dy*v[1]-f.bow(clamp(a,0,len));isGum[i]=rim[i]<.03&&d<.12*tall&&d>-.3*tall&&r>gum[0]*.72&&b/Math.max(1,g)>.93&&g/Math.max(1,r)<.86?1:0;if(rim[i]>.03)isDark[i]=0;}}
  const r1=Math.max(2,.22*tall),r2=Math.max(2,.7*tall),fills=[isGum,isDark].map(k=>{const m=blur(k,w,h,r1),m2=blur(k,w,h,r2);return [0,1,2].map(c=>{const q=new Float32Array(n);for(let i=0;i<n;i++)q[i]=k[i]*data[pos(i)+c];const a=blur(q,w,h,r1),b=blur(q,w,h,r2),o=new Float32Array(n);for(let i=0;i<n;i++)o[i]=(a[i]+b[i]*.05+gum[c]*(k===isGum?1:.4)*.001)/(m[i]+m2[i]*.05+.001);return o;});});
  // fine gum texture from beside the old teeth, softened where two sources meet
  let texture=new Float32Array(n);for(let i=0;i<n;i++){if(old[i]<=.02)continue;for(const o of [.9,-.9,1.6,-1.6,2.3,-2.3]){const sx=Math.round(i%w+o*u*e[0]),sy=Math.round(((i/w)|0)+o*u*e[1]),q=sy*w+sx;if(sx<0||sy<0||sx>=w||sy>=h||!isGum[q]||old[q]>.02)continue;const z=pos(q);texture[i]=clamp((data[z]+data[z+1]+data[z+2]-fills[0][0][q]-fills[0][1][q]-fills[0][2][q])/3,-9,9);break;}}
  {const flat=blur(texture,w,h,Math.max(2,.05*tall));texture=blur(texture,w,h,1);for(let i=0;i<n;i++)texture[i]-=flat[i];}
  const soft=Math.max(.8,.012*tall);
  for(let i=0;i<n;i++){
-  const j=pos(i),dx=i%w+x0-l[0],dy=((i/w)|0)+y0-l[1],a=dx*e[0]+dy*e[1],b=dx*v[0]+dy*v[1],p=[data[j],data[j+1],data[j+2]],line=f.bow(a),inside=smooth(-soft,soft,a-.01*len)*smooth(-soft,soft,len*.99-a);
+  const j=pos(i),dx=i%w+x0-l[0],dy=((i/w)|0)+y0-l[1],a=dx*e[0]+dy*e[1],b=dx*v[0]+dy*v[1],p=[data[j],data[j+1],data[j+2]],line=f.bow(a),more=.16*u*(1-smooth(.2*tall,.3*tall,b-line)),inside=smooth(-soft,soft,a-.01*len+more)*smooth(-soft,soft,len*.99-a+more);
   if(inside>0&&old[i]>.02){ // old tooth, root or metal inside the span: gum above the gum line, mouth below
    const up=1-smooth(.10*tall,.24*tall,b-line),k=inside*old[i]*(1-smooth(-.03*tall,.03*tall,b-f.edge(a)-.02*tall))*smooth(-.46*tall,-.22*tall,b-line),tex=texture[i];
    for(let c=0;c<3;c++)p[c]=p[c]*(1-k)+((fills[0][c][i]+tex)*up+fills[1][c][i]*(1-up))*k;
   }
-  if(partial){ // pink acrylic base with a rounded border, seated on the ridge
-   const ends=Math.min(a+.03*u,len+.03*u-a)/(.45*u),rise=tall*(spec.flange??.2)*Math.pow(clamp(ends,0,1),.5)*(1+.06*Math.cos(a/u*2*Math.PI+Math.PI)),top=line-rise,low=line+.46*tall,cover=ends>0?smooth(-soft,soft,b-top)*(1-smooth(-soft,soft,b-low)):0,shadow=b<top?(1-smooth(0,.05*tall,top-b))*.2*smooth(0,.3,ends):0;
-   if(shadow>0)for(let c=0;c<3;c++)p[c]*=1-shadow;
-   if(cover>0){const d=(b-top)/(low-top),round=.86+.16*Math.sin(clamp(d*1.5+.1,0,1)*Math.PI),root=1+.03*Math.cos(a/u*2*Math.PI+Math.PI),shine=Math.exp(-(((d-.14)/.03)**2))*30*Math.max(0,Math.sin(a/u*5.3+1))*Math.max(0,Math.sin(a/u*2.1+.4)),q=[gum[0],gum[1]*.94,gum[2]*.95].map(z=>z*round*root+shine+grain[i]*110);for(let c=0;c<3;c++)p[c]=p[c]*(1-cover)+clamp(q[c],0,255)*cover;}
+  if(partial||total){ // the base takes the colour of the real gum at the same place, so it belongs to this mouth
+   const ends=Math.min(a+.03*u,len+.03*u-a)/(.45*u),rise=tall*(spec.flange??.2)*Math.pow(clamp(ends,0,1),.5)*(1+.06*Math.cos(a/u*2*Math.PI+Math.PI)),top=line-rise,low=line+.40*tall,fade=total?.16*tall:soft,cover=ends>0?smooth(-fade,fade*.6,b-top)*(1-smooth(-soft,soft,b-low))*(total?smooth(0,.8,ends):1):0;
+   const rim=!total&&b<top?(1-smooth(0,.03*tall,top-b))*.10*smooth(0,.3,ends):0;if(rim>0)for(let c=0;c<3;c++)p[c]*=1-rim;
+   if(cover>0){const d=(b-top)/(low-top),round=.95+.07*Math.sin(clamp(d*1.4+.12,0,1)*Math.PI),root=1+.02*Math.cos(a/u*2*Math.PI+Math.PI),keep=isGum[i]?.45:0; // part of the real surface light stays
+    for(let c=0;c<3;c++){const z=(fills[0][c][i]*(1-keep)+data[j+c]*keep)*round*root+grain[i]*60;p[c]=p[c]*(1-cover)+clamp(z,0,255)*cover;}}
   }
   for(let c=0;c<3;c++)out.data[j+c]=p[c];
  }
- for(const t of f.teeth){const r=restoreTooth(out,library,t,partial?{...shade,gum:null}:shade);if(!r.ok)continue;const q=r.patch;for(let y=0;y<q.height;y++)out.data.set(q.data.subarray(y*q.width*4,(y+1)*q.width*4),((q.y+y)*W+q.x)*4);}
+ for(const t of f.teeth){const r=restoreTooth(out,library,t,partial||total?{...shade,gum:null}:shade);if(!r.ok)continue;const q=r.patch;for(let y=0;y<q.height;y++)out.data.set(q.data.subarray(y*q.width*4,(y+1)*q.width*4),((q.y+y)*W+q.x)*4);}
  // soft dark spaces where two neighbours meet, as between real teeth
  for(let i=0;i<n;i++){const j=pos(i),X=i%w+x0,Yy=((i/w)|0)+y0;let a=1e9,b=1e9;for(const o of outlines){if(Math.abs(X-o[0][0])>1.6*u)continue;const d=toOutline(o,X,Yy,near);if(d<a){b=a;a=d;}else if(d<b)b=d;}if(b>.05*u)continue;const k=(1-smooth(0,.045*u,Math.max(0,b)+Math.max(0,-a)*.7))*.42;if(k<=0)continue;out.data[j]*=1-k*.85;out.data[j+1]*=1-k;out.data[j+2]*=1-k;}
  if(partial){ // wire clasps round the two neighbouring teeth, only where a tooth is there to hold them

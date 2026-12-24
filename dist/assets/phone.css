@@ -70,3 +70,15 @@ body{background:#eef3f5 linear-gradient(180deg,#e2edf0 0,#eef3f5 380px) no-repea
 .plan-stages{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.plan-stages button{flex:1 1 90px;min-height:42px;padding:6px 8px;border:1px solid #b9d9d5;border-radius:10px;background:#fff;color:#17394a;font:600 .88rem/1.15 inherit;font-family:inherit;cursor:pointer}.plan-stages button[aria-pressed=true]{background:#0d7e79;border-color:#0d7e79;color:#fff}
 .plan-stages[hidden]{display:none}
 .report-pair:has(figure:nth-child(3)){flex-wrap:wrap}.report-pair:has(figure:nth-child(3)) figure{flex:0 0 calc(50% - 5px)}
+
+.option-finder{margin:.75rem 0;padding:.75rem;border:1px solid #cfe3e3;border-radius:14px;background:#f6fbfb}
+.option-finder summary{font-weight:700;cursor:pointer;min-height:32px}
+.tooth-chart{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:.5rem 0}
+.tooth-chart button{min-height:46px;border:1px solid #9fc4c2;border-radius:10px;background:#fff;color:#12303f;font:inherit;font-weight:700;line-height:1.1;padding:4px 0}
+.tooth-chart small{display:block;font-weight:500;font-size:.72rem}
+.tooth-chart [data-state=weak]{background:#fff0cf;border-color:#c98a10}
+.tooth-chart [data-state=missing]{background:#f7dcdc;border-color:#b94a4a;border-style:dashed}
+.option-list{display:grid;gap:8px}
+.option-list article{border:1px solid #cfe3e3;border-radius:12px;background:#fff;padding:.65rem .75rem}
+.option-list h4{margin:0 0 .2rem;font-size:1rem}.option-list p{margin:.15rem 0;font-size:.9rem}
+.option-list .button{margin-top:.4rem}

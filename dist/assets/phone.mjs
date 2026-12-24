@@ -1,5 +1,5 @@
 import {bindBridgeInspection} from './bridge-inspection.mjs?v=0.20';
-import {VIEWS,SHADES,MAX_EDGE,MAX_IMAGE_BYTES,MAX_CASE_BYTES,clamp,fitPhoto,imagePoint,validPoint,validMask,validateCase,validateEdit,validateRepair,validateCopy,validatePlan,PLAN_TEETH,SPAN_ORDER,MAX_COPIES,tintPixels,SCAN_LIBRARY} from './photo-core.mjs?v=0.29';
+import {VIEWS,SHADES,MAX_EDGE,MAX_IMAGE_BYTES,MAX_CASE_BYTES,clamp,fitPhoto,imagePoint,validPoint,validMask,validateCase,validateEdit,validateRepair,validateCopy,validatePlan,PLAN_TEETH,SPAN_ORDER,treatmentOptions,MAX_COPIES,tintPixels,SCAN_LIBRARY} from './photo-core.mjs?v=0.30';
 import {emptyPhotos,photoBlobForDecode} from './capture-core.mjs?v=0.17';
 import {PHOTO_APPLIANCES,validatePhotoAppliance,photoAppliancePose,drawPhotoAppliance} from './photo-prosthesis.mjs?v=0.17';
 import {bridgeGuidePositions,createPhotoMeshRenderer} from './photo-mesh-sprites.mjs?v=0.20';
@@ -7,9 +7,9 @@ import {mountGuidedCamera} from './guided-camera.mjs?v=0.17';
 import {enamelBandLevel,enamelPhotoDetail,readEnamelProfile,readEnamelReference} from './enamel-photo.mjs?v=0.24';
 import {repairBrokenTooth,repairByEdge,REPAIR_REASONS} from './edge-repair.mjs?v=0.23';
 import {copyTooth,COPY_REASONS} from './tooth-copy.mjs?v=0.25';
-import {photoColours,crownColours,scaleTeeth,restoreTooth,restoreSpan,spanTeeth,toothFrame,fittedOutline,naturalRatio} from './treatment.mjs?v=0.29';
+import {photoColours,crownColours,scaleTeeth,restoreTooth,restoreSpan,spanTeeth,toothFrame,fittedOutline,naturalRatio} from './treatment.mjs?v=0.30';
 const $=id=>document.getElementById(id),canvas=$('photoCanvas'),viewport=$('photoViewport');
-const S={photos:emptyPhotos(),view:'face',compare:'before',split:.5,zoom:1,pan:[0,0],tool:'idle',draft:[],selected:null,expanded:false,busy:false,demo:false,gallery:false,applianceStart:null,repairEdge:[],copyMarks:[],copyIndex:null,planMarks:[],planIndex:null,spanMarks:[],spanIndex:null,applianceOutside:'front',bridgeGuides:true};
+const S={photos:emptyPhotos(),view:'face',compare:'before',split:.5,zoom:1,pan:[0,0],tool:'idle',draft:[],selected:null,expanded:false,busy:false,demo:false,gallery:false,applianceStart:null,repairEdge:[],copyMarks:[],copyIndex:null,planMarks:[],planIndex:null,spanMarks:[],spanIndex:null,spanOption:null,applianceOutside:'front',bridgeGuides:true};
 let lang='fr',renderFrame=0,rect=null,drag=null,toastTimer;
 try{lang=localStorage.getItem('prosthosmile-language')==='en'?'en':'fr';}catch{}
 const tr=(fr,en)=>lang==='fr'?fr:en;
@@ -130,7 +130,7 @@ function drawPlan(g,p){
  if(library)for(const kind of ['composite','crown']){if(p.stage<(kind==='crown'?3:2))continue;
   const shade=kind==='crown'?crownColours(im,plan.teeth.filter(t=>t.kind==='crown'),colours):colours;
   for(const t of plan.teeth){if(t.kind!==kind)continue;const r=restoreTooth(im,library,t,shade);if(!r.ok)continue;const {x,y,width,height,data}=r.patch;for(let j=0;j<height;j++)im.data.set(data.subarray(j*width*4,(j+1)*width*4),((y+j)*W+x)*4);}}
- if(library&&p.stage>=3)for(const t of plan.spans??[]){const r=restoreSpan(im,library,t,colours);if(r.ok)im=new ImageData(r.image.data,W,H);}
+ if(library&&p.stage>=3)for(const t of shownSpans(plan)){const r=restoreSpan(im,library,t,colours);if(r.ok)im=new ImageData(r.image.data,W,H);}
  g.putImageData(im,0,0);
 }
 function compose(p){
@@ -170,6 +170,9 @@ function draw(){
  if(S.tool==='trace'&&S.draft.length){g.save();pointsPath(g,S.draft,width,height,x,y,false);g.strokeStyle='#a1fff1';g.lineWidth=2.4;g.stroke();for(const [i,[u,v]]of S.draft.entries()){g.beginPath();g.arc(x+u*width,y+v*height,i===0?5:3,0,Math.PI*2);g.fillStyle='#e0fff9';g.fill();}g.restore();}
 }
 const activeTooth=()=>S.planIndex===null?null:current()?.plan.teeth[S.planIndex]??null;
+const spanShown=(plan,i)=>!plan.spans[i].option||i===plan.shown;
+const shownSpans=plan=>(plan.spans??[]).filter((t,i)=>spanShown(plan,i)&&!(S.tool==='span'&&S.spanOption&&t.option)); // the last option steps aside while the next is placed
+const spanName=t=>t.from+'–'+t.to+' · '+({bridge:tr('bridge','bridge'),partial:tr('PAP','partial denture'),total:tr('prothèse totale','complete denture')})[t.kind];
 const activeSpan=()=>S.spanIndex===null?null:current()?.plan.spans?.[S.spanIndex]??null;
 const spanOutlines=(p,t)=>spanTeeth(t,p.base.width,p.base.height).teeth.map(x=>fittedOutline(x,p.base.width,p.base.height));
 function drawSpanHandles(g,p,t,r){
@@ -301,10 +304,25 @@ async function placeSpanPoint(p,point){
  try{
   await loadLibrary();const W=p.base.width,H=p.base.height,dx=(right[0]-left[0])*W,dy=(right[1]-left[1])*H,len=Math.hypot(dx,dy),mid=[(left[0]+right[0])/2,(left[1]+right[1])/2],up=.07*len;
   if(len<60||((edge[1]-mid[1])*H*dx-(edge[0]-mid[0])*W*dy)/len<20)throw new Error('small');
-  const gum=[clamp(mid[0]+dy/len*up/W,0,1),clamp(mid[1]-dx/len*up/H,0,1)],spans=[...(p.plan.spans??[]),{...spanRange(),kind:$('spanKind').value,left,right,gum,edge,tone:1,flange:.2}].slice(-2);
-  changePlan(p,{...p.plan,spans});S.tool='idle';selectSpan(p.plan.spans.length-1);toast('Prothèse ajoutée. Tirez les points pour l’ajuster.','Prosthesis added. Drag the dots to fit it.');
+  const gum=[clamp(mid[0]+dy/len*up/W,0,1),clamp(mid[1]-dx/len*up/H,0,1)],spans=[...(p.plan.spans??[]),{...spanRange(),kind:$('spanKind').value,left,right,gum,edge,tone:1,flange:$('spanKind').value==='total'?.12:.2,...(S.spanOption?{option:S.spanOption}:{})}];
+  // an option drawn again replaces its first drawing; at most six are kept
+  const now=spans.at(-1),kept=spans.slice(0,-1).filter(t=>!(now.option&&t.option===now.option&&t.from===now.from&&t.to===now.to)).slice(-5);changePlan(p,{...p.plan,spans:[...kept,now],shown:kept.length});S.spanOption=null;S.tool='idle';selectSpan(p.plan.spans.length-1);toast('Prothèse ajoutée. Tirez les points pour l’ajuster.','Prosthesis added. Drag the dots to fit it.');
  }catch(error){toast(...(error.message==='library'?['Modèle indisponible. Vérifiez la connexion puis réessayez.','Model unavailable. Check the connection and try again.']:['Touchez les deux bouts à la gencive, puis plus bas, le bord des dents au milieu.','Tap both ends at the gum, then lower down, the edge of the teeth in the middle.']));}
  S.busy=false;refresh();
+}
+// The finder: the dentist marks the teeth, the app lists what could replace them and draws the chosen one.
+const NOTES={long:['Longue portée (4 dents ou plus sans pilier) : plus de risque pour le bridge et les piliers.','Long span (4 or more teeth without a pillar): more risk for the bridge and its pillars.'],part:['Ne remplace pas toutes les dents marquées.','Does not replace every marked tooth.'],cut:['Toutes les dents piliers sont taillées, même saines.','Every pillar tooth is cut down, even sound ones.'],removable:['Amovible : à retirer et nettoyer chaque jour.','Removable: taken out and cleaned every day.'],freeend:['Pas de dent d’appui au fond : la prothèse peut bouger.','No supporting tooth at the back: the denture can move.'],between:['Le dessin couvre aussi les dents gardées entre les espaces.','The drawing also covers kept teeth between the gaps.'],extract:['Demande d’extraire toutes les dents du haut : seulement si elles ne peuvent pas être gardées.','Needs every upper tooth removed: only if they cannot be kept.']};
+const OPTION_NAMES={bridge:['Bridge court','Short bridge'],long:['Grand bridge sur les dents solides','Long bridge on the strong teeth'],partial:['Prothèse partielle amovible (PAP)','Removable partial denture'],total:['Prothèse totale (PAT)','Complete denture']};
+function drawFinder(p){
+ $('optionFinder').hidden=!p;if(!p)return;const status=p.plan.status??{},chart=$('toothChart');chart.replaceChildren();
+ for(const n of SPAN_ORDER){const state=status[n]??'good',b=el('button',String(n));b.type='button';b.dataset.state=state;b.disabled=S.busy;const word={good:tr('saine','good'),weak:tr('faible','weak'),missing:tr('absente','missing')}[state];b.append(el('small',word));b.setAttribute('aria-label',tr('Dent ','Tooth ')+n+' : '+word);
+  b.onclick=()=>{const next={...status},to={good:'weak',weak:'missing'}[state];if(to)next[n]=to;else delete next[n];p.plan=validatePlan({...p.plan,status:next});refresh();[...$('toothChart').children][SPAN_ORDER.indexOf(n)]?.focus({preventScroll:true});};chart.append(b);}
+ const list=$('optionList');list.replaceChildren();
+ for(const o of treatmentOptions(status)){const a=el('article'),drawn=p.plan.spans?.findIndex(t=>t.option===o.id&&t.from===o.from&&t.to===o.to)??-1;a.append(el('h4',tr(...OPTION_NAMES[o.id])+' · '+o.from+'–'+o.to));
+  if(o.kind==='bridge')a.append(el('p',tr('Piliers : ','Pillars: ')+o.pillars.join(', ')+' · '+tr('remplace : ','replaces: ')+o.replaced.join(', ')));
+  for(const k of o.notes)a.append(el('p',tr(...NOTES[k])));
+  const b=el('button',drawn>=0?tr('Voir','Show'):tr('Dessiner sur la photo','Draw on the photo'),'button compact');b.type='button';b.disabled=S.busy;
+  b.onclick=()=>{if(drawn>=0){dropTools();S.tool='idle';S.compare='after';p.stage=3;p.plan.shown=drawn;p.edited=null;selectSpan(drawn);refresh();}else{$('spanFrom').value=String(o.from);$('spanTo').value=String(o.to);$('spanKind').value=o.kind;if(S.tool==='span'){dropTools();S.tool='idle';}beginTool('span');S.spanOption=o.id;p.edited=null;refresh();}$('photoViewport').scrollIntoView({block:'center'});};a.append(b);list.append(a);}
 }
 function updateSpan(change){const p=current(),t=activeSpan(),i=S.spanIndex;if(!t)return;changePlan(p,{...p.plan,spans:p.plan.spans.map((x,k)=>k===i?{...x,...change}:x)});selectSpan(i);refresh();}
 const WARNINGS={'no-gum':['Détartrage non appliqué : la gencive n’est pas visible. Prenez une photo de face, lèvres écartées. Vue de dessus, une carie serait effacée.','Scaling not applied: the gum is not visible. Take a front photo with the lips held back. From above, a cavity would be erased.'],'few-teeth':['Peu de dents sont visibles. Prenez une photo de face, dents serrées, plus près.','Few teeth are visible. Take a front photo, teeth together, closer.']};
@@ -325,6 +343,7 @@ function updateTooth(change){
  changePlan(p,{...p.plan,teeth:[...p.plan.teeth.filter((x,i)=>i!==S.planIndex&&x.n!==next.n),next]});selectTooth(p.plan.teeth.length-1);refresh();
 }
 function beginTool(tool){
+ S.spanOption=null;if(current())current().edited=null;
  const p=current();if(!p||S.busy)return;const on=S.tool!==tool;dropTools();S.tool=on?tool:'idle';S.copyIndex=null;S.planIndex=null;
  S.compare=tool==='adjust'?'after':on?'before':hasPreview(p)?'after':'before';
  // a new tooth is placed on the current picture, so teeth already added stay visible
@@ -368,11 +387,12 @@ function refresh(){
  const cleanHint=tr('Touchez le tartre qui reste pour l’enlever. Touchez une zone nettoyée pour la remettre si c’est une carie.','Tap tartar that is left to remove it. Tap a cleaned place to bring it back if it is decay.');$('cleanSpot').hidden=!p?.plan.scaling;$('cleanSpot').disabled=S.busy;onScreen('cleanSpot',S.tool==='clean');$('cleanSpot').textContent=S.tool==='clean'?tr('Terminer','Done'):tr('Corriger le détartrage','Correct the scaling');$('undoSpot').hidden=!p?.plan.scaling||!(p.plan.spots?.length||p.plan.keeps?.length);$('undoSpot').disabled=S.busy;
  $('planFine').hidden=!has||!(S.tool==='plan'||treated);$('planToneRow').hidden=$('removePlanTooth').hidden=!treated;$('planHint').textContent=S.tool==='plan'?tr('Choisissez la dent et le soin. ','Choose the tooth and the treatment. ')+planHint:tr('Tirez les points pour ajuster, ou la dent pour la déplacer.','Drag the dots to adjust, or the tooth to move it.');
  const span=activeSpan(),spanHint=[tr('1/3 · Touchez le premier bout, à la gencive.','1/3 · Tap the first end, at the gum.'),tr('2/3 · Touchez l’autre bout, à la gencive.','2/3 · Tap the other end, at the gum.'),tr('3/3 · Touchez, au milieu, l’endroit du bord des dents.','3/3 · In the middle, tap where the edge of the teeth should be.')][Math.min(2,S.spanMarks.length)],warn=p?.plan.scaling&&p.scaled?.warning?tr(...WARNINGS[p.scaled.warning]):'';
- for(const id of ['addSpan','quickSpan']){$(id).disabled=!has||S.busy;onScreen(id,S.tool==='span');}$('spanFine').hidden=!has||!(S.tool==='span'||span);$('spanToneRow').hidden=$('removeSpan').hidden=!span;$('spanFlangeRow').hidden=span?.kind!=='partial';
+ drawFinder(p);
+ for(const id of ['addSpan','quickSpan']){$(id).disabled=!has||S.busy;onScreen(id,S.tool==='span');}$('spanFine').hidden=!has||!(S.tool==='span'||span);$('spanToneRow').hidden=$('removeSpan').hidden=!span;$('spanFlangeRow').hidden=!span||span.kind==='bridge';
  $('spanHint').textContent=S.tool==='span'?tr('Choisissez les dents et le type. ','Choose the teeth and the type. ')+spanHint:tr('Tirez les 4 points pour ajuster, ou les dents pour déplacer. Le dentiste choisit les dents piliers.','Drag the 4 dots to fit, or the teeth to move. The dentist chooses the supporting teeth.');
  $('planStatus').textContent=S.tool==='span'?spanHint:S.tool!=='plan'&&S.tool!=='clean'&&warn?warn:S.tool==='plan'?planHint:S.tool==='clean'?cleanHint:steps.length?tr('Étapes : ','Steps: ')+steps.map(stepName).join(' → '):tr('Aucune étape sur cette photo.','No step on this photo.');
  const teethList=$('planList');teethList.replaceChildren();p?.plan.teeth.forEach((t,i)=>{const b=el('button',t.n+' · '+(t.kind==='crown'?tr('couronne','crown'):'composite'),'button');b.type='button';b.setAttribute('aria-pressed',String(i===S.planIndex));b.disabled=S.busy;b.onclick=()=>{dropTools();S.tool='idle';S.compare='after';p.stage=3;p.edited=null;selectTooth(i===S.planIndex?null:i);refresh();};teethList.append(b);});
- p?.plan.spans?.forEach((t,i)=>{const b=el('button',t.from+'–'+t.to+' · '+(t.kind==='bridge'?'bridge':tr('PAP','denture')),'button');b.type='button';b.setAttribute('aria-pressed',String(i===S.spanIndex));b.disabled=S.busy;b.onclick=()=>{const next=i===S.spanIndex?null:i;dropTools();S.tool='idle';S.compare='after';p.stage=3;p.edited=null;selectSpan(next);refresh();};teethList.append(b);});
+ p?.plan.spans?.forEach((t,i)=>{const b=el('button',spanName(t),'button');b.type='button';b.setAttribute('aria-pressed',String(t.option?i===p.plan.shown:i===S.spanIndex));b.disabled=S.busy;b.onclick=()=>{const next=i===S.spanIndex?null:i;if(t.option)p.plan.shown=i;dropTools();S.tool='idle';S.compare='after';p.stage=3;p.edited=null;selectSpan(next);refresh();};teethList.append(b);});
  const bar=$('planStages');bar.hidden=!steps.length;bar.replaceChildren();if(steps.length)for(const n of [0,...steps]){const b=el('button',stepName(n));b.type='button';b.disabled=S.busy;b.setAttribute('aria-pressed',String(n===0?S.compare==='before':S.compare!=='before'&&(p.stage===n||(p.stage===3&&n===steps.at(-1)))));b.onclick=()=>{dropTools();S.tool='idle';S.planIndex=S.copyIndex=S.spanIndex=null;if(n===0)S.compare='before';else{p.stage=n===steps.at(-1)?3:n;p.edited=null;S.compare='after';}refresh();};bar.append(b);}
  $('quickTools').hidden=!S.expanded||!has||S.demo;onScreen('quickRepair',S.tool==='repair');onScreen('quickCopy',S.tool==='copy');$('quickRepair').disabled=$('quickCopy').disabled=!has||S.busy;$('quickCopy').disabled||=p?.copies.length>=MAX_COPIES;
  const repairHint=[tr('1/3 · Touchez le bord de la dent, là où la cassure commence.','1/3 · Tap the tooth edge where the break starts.'),tr('2/3 · Touchez la pointe du coin, là où il devrait être.','2/3 · Tap the corner tip, where the corner should be.'),tr('3/3 · Touchez le bord de la dent, là où la cassure se termine.','3/3 · Tap the tooth edge where the break ends.')][Math.min(2,S.repairEdge.length)];
@@ -478,7 +498,7 @@ canvas.addEventListener('pointerup',event=>{
  if(S.tool==='copy'){void placeCopyPoint(current(),point);return;}
  if(S.tool==='plan'){void placePlanPoint(current(),point);return;}
  if(S.tool==='span'){void placeSpanPoint(current(),point);return;}
- if(S.tool==='idle'&&S.compare!=='before'){const p=current(),spans=p?.stage>=3?p.plan.spans??[]:[],hit=spans.findLastIndex(t=>spanOutlines(p,t).some(o=>insideShape(o,point)));if(hit>=0||S.spanIndex!==null){selectSpan(hit>=0?hit:null);refresh();return;}}
+ if(S.tool==='idle'&&S.compare!=='before'){const p=current(),spans=p?.stage>=3?p.plan.spans??[]:[],hit=spans.findLastIndex((t,i)=>spanShown(p.plan,i)&&spanOutlines(p,t).some(o=>insideShape(o,point)));if(hit>=0||S.spanIndex!==null){selectSpan(hit>=0?hit:null);refresh();return;}}
  if(S.tool==='clean'){
   // one tap: brown that is left is cleaned; a place that was cleaned is brought back
   const p=current(),stage=p.stage,W=p.base.width,H=p.base.height,done=(p.scaled?.mask[Math.min(H-1,Math.floor(point[1]*H))*W+Math.min(W-1,Math.floor(point[0]*W))]??0)>90,away=q=>Math.hypot(q[0]-point[0],(q[1]-point[1])*H/W)>.024;
@@ -548,6 +568,12 @@ async function openCase(file){
 }
 // The report shows every treatment step when there is more than one.
 function reportSteps(p){
+ const options=(p.plan.spans??[]).map((t,i)=>t.option?i:-1).filter(i=>i>=0);if(options.length<2)return reportStages(p);
+ // several options drawn: the steps before, then one picture for each option
+ const keep=[p.plan.shown,p.stage],copy=c=>{const o=document.createElement('canvas');o.width=c.width;o.height=c.height;o.getContext('2d').drawImage(c,0,0);return o;},out=reportStages(p).slice(0,-1);
+ options.forEach((i,k)=>{p.plan.shown=i;p.stage=3;p.edited=null;out.push([tr('Option ','Option ')+(k+1)+' : '+spanName(p.plan.spans[i]),copy(compose(p))]);});[p.plan.shown,p.stage]=keep;p.edited=null;return out;
+}
+function reportStages(p){
  if(!hasPreview(p))return [];const steps=planSteps(p),keep=p.stage;if(steps.length<2){p.stage=3;p.edited=null;return [[tr('Aperçu simulé','Simulated preview'),compose(p)]];}
  const out=steps.map((n,i)=>{p.stage=i===steps.length-1?3:n;p.edited=null;return [(i+1)+'. '+tr('Après : ','After: ')+stepName(n).toLowerCase(),compose(p)];});p.stage=keep;p.edited=null;return out;
 }
@@ -591,8 +617,8 @@ $('repairTooth').onclick=$('quickRepair').onclick=()=>beginTool('repair');$('adj
 $('addPlanTooth').onclick=$('quickPlan').onclick=()=>beginTool('plan');
 $('cleanSpot').onclick=()=>beginTool('clean');$('undoSpot').onclick=()=>{const p=current(),stage=p?.stage;if(!p)return;changePlan(p,{...p.plan,spots:[],keeps:[]});p.stage=stage;refresh();};
 const setScaling=()=>{const p=current();if(!p)return;dropTools();S.tool='idle';changePlan(p,{...p.plan,scaling:$('planScaling').checked?Number($('planScalingAmount').value)/100:0});refresh();};$('planScaling').onchange=setScaling;$('planScalingAmount').onchange=setScaling;
-$('addSpan').onclick=$('quickSpan').onclick=()=>beginTool('span');for(const id of ['spanFrom','spanTo'])$(id).onchange=()=>{if(activeSpan())updateSpan(spanRange());};$('spanKind').onchange=()=>updateSpan({kind:$('spanKind').value});$('spanTone').onchange=()=>updateSpan({tone:Number($('spanTone').value)/100});$('spanFlange').onchange=()=>updateSpan({flange:Number($('spanFlange').value)/100});
-$('removeSpan').onclick=()=>{const p=current(),i=S.spanIndex;if(!activeSpan())return;S.spanIndex=null;changePlan(p,{...p.plan,spans:p.plan.spans.filter((_,k)=>k!==i)});refresh();$('addSpan').focus();};
+$('addSpan').onclick=$('quickSpan').onclick=()=>{S.spanOption=null;beginTool('span');};for(const id of ['spanFrom','spanTo'])$(id).onchange=()=>{if(activeSpan())updateSpan(spanRange());};$('spanKind').onchange=()=>updateSpan({kind:$('spanKind').value});$('spanTone').onchange=()=>updateSpan({tone:Number($('spanTone').value)/100});$('spanFlange').onchange=()=>updateSpan({flange:Number($('spanFlange').value)/100});
+$('removeSpan').onclick=()=>{const p=current(),i=S.spanIndex;if(!activeSpan())return;S.spanIndex=null;changePlan(p,{...p.plan,spans:p.plan.spans.filter((_,k)=>k!==i),shown:Math.max(0,(p.plan.shown??0)-((p.plan.shown??0)>=i?1:0))});refresh();$('addSpan').focus();};
 $('planTooth').onchange=()=>{if(activeTooth())updateTooth({n:Number($('planTooth').value)});};$('planKind').onchange=()=>{if(activeTooth())updateTooth({kind:$('planKind').value});};$('planTone').onchange=()=>updateTooth({tone:Number($('planTone').value)/100});
 $('removePlanTooth').onclick=()=>{const p=current();if(!activeTooth())return;const teeth=p.plan.teeth.filter((_,i)=>i!==S.planIndex);S.planIndex=null;changePlan(p,{...p.plan,teeth});refresh();$('addPlanTooth').focus();};
 $('removeCopy').onclick=()=>{const p=current();if(!activeCopy())return;p.copies.splice(S.copyIndex,1);p.edited=null;S.copyIndex=null;S.compare=hasPreview(p)?'after':'before';refresh();$('addCopy').focus();};
