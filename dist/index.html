@@ -4,7 +4,7 @@
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <meta name="theme-color" content="#102c40"><meta name="description" content="SERP-ZING : consultation dentaire sur photos du téléphone, simulation et compte rendu.">
  <title>SERP-ZING · Consultation photo</title>
- <link rel="icon" href="./assets/favicon.svg?v=0.8"><link rel="stylesheet" href="./assets/phone.css?v=0.27">
+ <link rel="icon" href="./assets/favicon.svg?v=0.8"><link rel="stylesheet" href="./assets/phone.css?v=0.30">
 </head>
 <body>
 <noscript><p class="picker-notice">Pour ajouter une photo, ouvrez SERP-ZING dans Chrome ou Safari. Si vous avez téléchargé le fichier HTML, ouvrez-le dans le navigateur, pas dans l’aperçu de fichiers.</p></noscript>
@@ -45,7 +45,11 @@
     <div class="prosthesis-head"><div><p class="kicker" data-en="TREATMENT STEPS">ÉTAPES DU TRAITEMENT</p><h3 id="photoPlanHeading" data-en="Scaling, composite, crown">Détartrage, composite, couronne</h3></div></div>
     <p class="subtle" data-en="Show the patient each step on their own photo. Choose the tooth and the treatment, then tap the middle of the neck at the gum and the middle of the biting edge. Upper front teeth, 13 to 23.">Montrez chaque étape sur la photo du patient. Choisissez la dent et le soin, puis touchez le milieu du collet, à la gencive, et le milieu du bord libre. Dents antérieures supérieures, de 13 à 23.</p>
     <div class="prosthesis-options"><label class="check"><input id="planScaling" type="checkbox"><span data-en="Scaling">Détartrage</span></label><label><span data-en="Scaling effect">Effet du détartrage</span><input id="planScalingAmount" type="range" min="20" max="100" value="80"></label></div>
-    <div class="edit-actions"><button id="addPlanTooth" type="button" class="button primary" data-en="Treat a tooth">Traiter une dent</button><button id="cleanSpot" type="button" class="button" hidden data-en="Correct the scaling">Corriger le détartrage</button><button id="undoSpot" type="button" class="button quiet" hidden data-en="Undo corrections">Annuler les corrections</button></div>
+    <div class="edit-actions"><button id="addPlanTooth" type="button" class="button primary" data-en="Treat a tooth">Traiter une dent</button><button id="addSpan" type="button" class="button primary" data-en="Add a bridge or denture">Ajouter un bridge ou une prothèse</button><button id="cleanSpot" type="button" class="button" hidden data-en="Correct the scaling">Corriger le détartrage</button><button id="undoSpot" type="button" class="button quiet" hidden data-en="Undo corrections">Annuler les corrections</button></div>
+    <details id="optionFinder" class="option-finder"><summary data-en="Which treatments are possible?">Quels traitements sont possibles ?</summary>
+     <p class="subtle" data-en="Tap each upper tooth: once = weak or root, twice = missing, three times = good again.">Touchez chaque dent du haut : une fois = faible ou racine, deux fois = absente, trois fois = saine.</p>
+     <div id="toothChart" class="tooth-chart"></div><div id="optionList" class="option-list"></div>
+     <p class="subtle" data-en="Possibilities to discuss, not a diagnosis. X-rays, gum check, tooth mobility and the bite decide. Implants can replace missing teeth too, after a 3D scan of the bone.">Des possibilités à discuter, pas un diagnostic. Les radios, le sondage, la mobilité et l’occlusion décident. Des implants peuvent aussi remplacer les dents absentes, après un cone beam.</p></details>
     <p id="planStatus" class="subtle status" role="status" aria-live="polite"></p><div id="planList" class="edit-list"></div>
    </section>
    <section id="photoCopy" class="prosthesis-panel" hidden aria-labelledby="photoCopyHeading">
@@ -63,7 +67,7 @@
     <p id="applianceStatus" class="appliance-status" role="status"></p><label id="bridgeGuideControls" class="bridge-guides" hidden><input id="bridgeGuides" type="checkbox" checked><span data-en="Show both supports and the pontic">Repérer les deux piliers et le pontique</span></label>
     <div id="applianceEnamelRow" class="edit-actions" hidden><button id="applianceEnamel" type="button" class="button compact" aria-pressed="false" data-en="Match a neighboring tooth">Harmoniser avec une dent voisine</button><button id="applianceAutoEnamel" type="button" class="button compact quiet" data-en="Use automatic shade match" hidden>Revenir à la teinte automatique</button></div>
    </section>
-   <div id="quickTools" class="quick-tools" hidden><button id="quickPlan" type="button" class="button compact" data-en="Composite / crown">Composite / couronne</button><button id="quickRepair" type="button" class="button compact" data-en="Broken tooth">Dent cassée</button><button id="quickCopy" type="button" class="button compact" data-en="Missing tooth">Dent absente</button><p id="quickStatus" role="status" aria-live="polite"></p></div>
+   <div id="quickTools" class="quick-tools" hidden><button id="quickPlan" type="button" class="button compact" data-en="Composite / crown">Composite / couronne</button><button id="quickSpan" type="button" class="button compact" data-en="Bridge / denture">Bridge / prothèse</button><button id="quickRepair" type="button" class="button compact" data-en="Broken tooth">Dent cassée</button><button id="quickCopy" type="button" class="button compact" data-en="Missing tooth">Dent absente</button><p id="quickStatus" role="status" aria-live="polite"></p></div>
    <div id="photoViewport" class="photo-viewport"><canvas id="photoCanvas" hidden aria-label="Simulation photo"></canvas><div id="photoEmpty" class="empty-photo"><span class="viewfinder" aria-hidden="true">✦</span><strong data-en="Your photo goes here">Votre photo ici</strong><span data-en="Add a photo or open the fictional demo.">Ajoutez une photo ou ouvrez le cas fictif.</span><button id="emptyDemo" class="button contrast" data-en="Try the demo">Essayer la démo</button></div><span id="demoFlag" class="demo-flag" hidden data-en="FICTIONAL CASE">CAS FICTIF</span><div id="photoDivider" class="divider" hidden><span>↔</span></div></div>
    <label id="compareControl" class="split-control" hidden><span data-en="Before">Avant</span><input id="photoSplit" type="range" min="0" max="100" value="50" aria-label="Séparation avant après"><span data-en="After">Après</span></label>
    <div id="planStages" class="plan-stages" role="group" aria-label="Étapes" hidden></div>
@@ -72,6 +76,13 @@
     <label><span data-en="Treatment">Soin</span><select id="planKind"><option value="crown" data-en="Crown or veneer">Couronne ou facette</option><option value="composite" data-en="Composite filling">Composite</option></select></label>
     <label id="planToneRow"><span data-en="Brightness">Luminosité</span><input id="planTone" type="range" min="70" max="130" value="100"></label>
     <button id="removePlanTooth" type="button" class="button quiet compact" data-en="Remove this tooth">Retirer cette dent</button></div></div>
+   <div id="spanFine" class="copy-fine" hidden><p id="spanHint"></p><div class="prosthesis-options">
+    <label><span data-en="First tooth">Première dent</span><select id="spanFrom"><option>16</option><option>15</option><option>14</option><option>13</option><option selected>12</option><option>11</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option><option>26</option></select></label>
+    <label><span data-en="Last tooth">Dernière dent</span><select id="spanTo"><option>16</option><option>15</option><option>14</option><option>13</option><option>12</option><option>11</option><option>21</option><option selected>22</option><option>23</option><option>24</option><option>25</option><option>26</option></select></label>
+    <label><span data-en="Type">Type</span><select id="spanKind"><option value="bridge" data-en="Fixed bridge">Bridge fixe</option><option value="partial" data-en="Removable partial denture">Prothèse partielle (PAP)</option><option value="total" data-en="Complete denture">Prothèse totale (PAT)</option></select></label>
+    <label id="spanToneRow"><span data-en="Brightness">Luminosité</span><input id="spanTone" type="range" min="70" max="130" value="100"></label>
+    <label id="spanFlangeRow"><span data-en="Height of the pink base">Hauteur de la base rose</span><input id="spanFlange" type="range" min="5" max="60" value="20"></label>
+    <button id="removeSpan" type="button" class="button quiet compact" data-en="Remove">Retirer</button></div></div>
    <div id="copyFine" class="copy-fine" hidden><p data-en="Drag the tooth on the photo to move it.">Faites glisser la dent sur la photo pour la déplacer.</p><div class="prosthesis-options">
     <label><span data-en="Width">Largeur</span><input id="copyWidth" type="range" min="60" max="150" value="100"></label>
     <label><span data-en="Height">Hauteur</span><input id="copyHeight" type="range" min="60" max="150" value="100"></label>
@@ -120,6 +131,6 @@
 </dialog>
 <dialog id="phoneReport" class="report-dialog" aria-labelledby="phoneReportTitle"><div class="report-actions"><button id="closePhotoReport" class="button" data-en="Close">Fermer</button><button id="printPhotoReport" class="button primary" data-en="Print / save PDF">Imprimer / PDF</button></div><article id="phoneReportBody"></article></dialog>
 <div id="photoToast" class="toast" role="status" hidden></div>
-<script type="module" src="./assets/phone.mjs?v=0.28"></script>
+<script type="module" src="./assets/phone.mjs?v=0.31"></script>
 </body>
 </html>

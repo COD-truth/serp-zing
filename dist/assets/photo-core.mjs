@@ -61,6 +61,20 @@ export function validateCopy(c){
 }
 // Treatment steps: scaling (0 = none) and one entry per treated upper front tooth. left and right are half-widths in tooth heights.
 export const PLAN_TEETH=[13,12,11,21,22,23];
+export const SPAN_ORDER=[16,15,14,13,12,11,21,22,23,24,25,26];
+// What could replace the teeth marked weak or missing. The list is for discussion: it never ranks or chooses.
+export function treatmentOptions(status={}){
+ const T=SPAN_ORDER,ok=T.map(n=>!status[n]),good=T.filter((_,i)=>ok[i]),need=T.filter((_,i)=>!ok[i]);if(!need.length)return [];
+ const out=[],runs=[];for(let i=0;i<T.length;i++)if(!ok[i]){let j=i;while(j<T.length&&!ok[j])j++;runs.push([i,j-1]);i=j;}
+ const held=runs.filter(([a,b])=>a>0&&b<T.length-1).map(([a,b])=>({a:a-1,b:b+1,longest:b-a+1})),joined=[];
+ for(const r of held){const last=joined.at(-1);if(last&&last.b===r.a){last.b=r.b;last.longest=Math.max(last.longest,r.longest);}else joined.push({...r});}
+ for(const r of joined)out.push({id:'bridge',kind:'bridge',from:T[r.a],to:T[r.b],pillars:T.slice(r.a,r.b+1).filter(n=>!status[n]),replaced:T.slice(r.a,r.b+1).filter(n=>status[n]),notes:[...(r.longest>=4?['long']:[]),...(runs.length>joined.reduce((k,q)=>k+runs.filter(([a,b])=>a>q.a&&b<q.b).length,0)||joined.length>1?['part']:[])]});
+ const inner=good.filter(n=>n%10<=5),from=inner[0],to=inner.at(-1);
+ if(joined.length&&inner.length>=4&&!(joined.length===1&&T[joined[0].a]===from&&T[joined[0].b]===to)){const a=T.indexOf(from),b=T.indexOf(to),list=T.slice(a,b+1),gone=list.filter(n=>status[n]);if(from<20&&to>20&&gone.length)out.push({id:'long',kind:'bridge',from,to,pillars:list.filter(n=>!status[n]),replaced:gone,notes:['cut',...(held.some(r=>r.longest>=4)?['long']:[]),...(gone.length<need.length?['part']:[])]});}
+ if(good.length){let a=T.indexOf(need[0]),b=T.indexOf(need.at(-1));if(a===b)b<T.length-1?b++:a--;out.push({id:'partial',kind:'partial',from:T[a],to:T[b],pillars:good,replaced:need,notes:['removable',...(runs.length>held.length?['freeend']:[]),...(T.slice(a,b+1).some(n=>!status[n])?['between']:[])]});}
+ out.push({id:'total',kind:'total',from:16,to:26,pillars:[],replaced:T.slice(),notes:good.length?['extract']:['removable']});
+ return out;
+}
 export function validatePlan(p){
  const num=(v,low,high)=>{if(!Number.isFinite(v)||v<low||v>high)throw new Error('invalid-plan');return v;};
  if(!p||!Array.isArray(p.teeth)||p.teeth.length>PLAN_TEETH.length)throw new Error('invalid-plan');
@@ -69,10 +83,16 @@ export function validatePlan(p){
   seen.add(t.n);return {n:t.n,kind:t.kind,neck:t.neck.slice(),edge:t.edge.slice(),left:num(t.left,.08,1.2),right:num(t.right,.08,1.2),tone:num(t.tone??1,.7,1.3)};
  });
  const spots=p.spots??[],keeps=p.keeps??[];for(const list of [spots,keeps])if(!Array.isArray(list)||list.length>60||!list.every(validPoint))throw new Error('invalid-plan');
- return {scaling:num(p.scaling??0,0,1),teeth,...(spots.length?{spots:spots.map(q=>q.slice())}:{}),...(keeps.length?{keeps:keeps.map(q=>q.slice())}:{})};
+ // several teeth at once: a bridge or a removable partial denture
+ const spans=p.spans??[];if(!Array.isArray(spans)||spans.length>6)throw new Error('invalid-plan');
+ const list=spans.map(t=>{const a=SPAN_ORDER.indexOf(t?.from),b=SPAN_ORDER.indexOf(t?.to);if(a<0||b<=a||!['bridge','partial','total'].includes(t.kind)||!['left','right','gum','edge'].every(k=>validPoint(t[k]))||Math.hypot(t.left[0]-t.right[0],t.left[1]-t.right[1])<.04||Math.hypot(t.gum[0]-t.edge[0],t.gum[1]-t.edge[1])<.02)throw new Error('invalid-plan');
+  return {from:t.from,to:t.to,kind:t.kind,left:t.left.slice(),right:t.right.slice(),gum:t.gum.slice(),edge:t.edge.slice(),tone:num(t.tone??1,.7,1.3),flange:num(t.flange??.2,.05,.6),...(t.option?{option:String(t.option).slice(0,12)}:{})};});
+ const status={};for(const [n,v]of Object.entries(p.status??{})){if(!SPAN_ORDER.includes(Number(n))||!['weak','missing'].includes(v))throw new Error('invalid-plan');status[n]=v;}
+ const shown=p.shown??list.length-1;if(list.length&&(!Number.isInteger(shown)||shown<0||shown>=list.length))throw new Error('invalid-plan');
+ return {scaling:num(p.scaling??0,0,1),teeth,...(list.length?{spans:list,...(list.some(t=>t.option)?{shown}:{})}:{}),...(Object.keys(status).length?{status}:{}),...(spots.length?{spots:spots.map(q=>q.slice())}:{}),...(keeps.length?{keeps:keeps.map(q=>q.slice())}:{})};
 }
 export function validateCase(x){
- if(!x||x.format!=='serp-zing-photo-case'||![1,2,3,4,5,6].includes(x.version)||!x.photos||!TREATMENTS.includes(x.treatment)||typeof x.alias!=='string'||x.alias.length>80||typeof x.notes!=='string'||x.notes.length>2000||!(x.fee===null||Number.isInteger(x.fee)&&x.fee>=0&&x.fee<=100000000)||typeof x.demo!=='boolean')throw new Error('invalid-case');
+ if(!x||x.format!=='serp-zing-photo-case'||![1,2,3,4,5,6,7].includes(x.version)||!x.photos||!TREATMENTS.includes(x.treatment)||typeof x.alias!=='string'||x.alias.length>80||typeof x.notes!=='string'||x.notes.length>2000||!(x.fee===null||Number.isInteger(x.fee)&&x.fee>=0&&x.fee<=100000000)||typeof x.demo!=='boolean')throw new Error('invalid-case');
  const photos={};for(const key of x.version===1?VIEWS.slice(0,2):VIEWS){const p=x.photos[key];if(p===null||p===undefined){photos[key]=null;continue;}
   if(typeof p.image!=='string'||p.image.length>6*1024*1024||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(p.image)||!Array.isArray(p.edits)||p.edits.length>24)throw new Error('invalid-case');
   photos[key]={image:p.image,edits:p.edits.map(validateEdit)};
