@@ -84,3 +84,10 @@ test('the denture base takes its colour from the gum beside it',()=>{
  const mauve=[190,130,150],im=scene();for(let i=0;i<im.data.length;i+=4)if(im.data[i]===gum[0]&&im.data[i+1]===gum[1]&&im.data[i+2]===gum[2])im.data.set(mauve,i);
  const r=restoreSpan(im,library,{...span,kind:'partial',flange:.3},colours).image,q=at(r,60,Math.round(.31*H));assert.ok(near(q,mauve,22),'base '+q);
 });
+
+test('new teeth take the brightness and shade of the patient, and neighbours are not copies',()=>{
+ const lum=p=>.299*p[0]+.587*p[1]+.114*p[2],mean=(im,t)=>{let s=0,k=0,b=0;for(let v=.35;v<.75;v+=.05)for(let u=-.2;u<=.2;u+=.05){const x=(t.neck[0]+(t.edge[0]-t.neck[0])*v)*W+u*50,y=(t.neck[1]+(t.edge[1]-t.neck[1])*v)*H,q=at(im,Math.round(x),Math.round(y));s+=lum(q);b+=q[0]-q[2];k++;}return [s/k,b/k];};
+ for(const shade of [[240,230,216],[206,186,150]]){const im=scene();for(let i=0;i<im.data.length;i+=4)if(im.data[i]===enamel[0]&&im.data[i+1]===enamel[1])im.data.set(shade,i);
+  const c={enamel:shade,gum},r=restoreSpan(im,library,span,c).image,f=spanTeeth(span,W,H);for(const t of f.teeth){const [l,b]=mean(r,t);assert.ok(Math.abs(l-lum(shade))<20,t.n+' brightness '+l+' / '+lum(shade));assert.ok(Math.abs(b-(shade[0]-shade[2]))<22,t.n+' shade '+b);}}
+ const f=spanTeeth(span,W,H),[a,b]=[f.teeth[1],f.teeth[2]];assert.notEqual(Math.round(1e5*(a.edge[1]-a.neck[1])),Math.round(1e5*(b.edge[1]-b.neck[1])));
+});

@@ -28,6 +28,8 @@ The teeth are drawn together on one gum curve and one biting edge, in the patien
 
 The pink base takes its colour from the patient's own gum beside it.
 
+The new teeth of a bridge or denture take their surface from a healthy, separate upper tooth of the same patient when the photo shows one; its stains are evened out. Without one, the light of the app's own fictional teeth is used in the patient's colour and contrast, which looks a little less natural.
+
 ## Which treatments are possible?
 
 The dentist marks each upper tooth (16 to 26) as good, weak or missing. The app lists what could replace the weak and missing ones: a short bridge between the nearest good teeth, a long bridge over all good teeth, a removable partial denture, a complete denture. Each has its pillars and main cautions. **Draw on the photo** places one with three taps; up to six are kept, one is shown at a time, and the report shows them side by side.
