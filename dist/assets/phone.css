@@ -82,3 +82,10 @@ body{background:#eef3f5 linear-gradient(180deg,#e2edf0 0,#eef3f5 380px) no-repea
 .option-list article{border:1px solid #cfe3e3;border-radius:12px;background:#fff;padding:.65rem .75rem}
 .option-list h4{margin:0 0 .2rem;font-size:1rem}.option-list p{margin:.15rem 0;font-size:.9rem}
 .option-list .button{margin-top:.4rem}
+
+.option-list img{display:block;width:100%;border-radius:9px;margin:0 0 .5rem;background:#e6f0f0;min-height:90px}
+.option-list article[data-shown=true]{border:2px solid #0d7e79}
+.option-list .pick{all:unset;display:block;cursor:pointer;width:100%}
+.option-list .pick:focus-visible{outline:3px solid #0d7e79;outline-offset:3px;border-radius:9px}
+.shift-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tooth-chart [data-state=hidden]{opacity:.45}

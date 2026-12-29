@@ -249,11 +249,11 @@ export function restoreTooth(im,library,item,colours){
   // stains go, light stays: colour differences are smoothed and reduced, brightness keeps its fine detail
   const lum=new Float32Array(n),ins=new Float32Array(n);for(let i=0;i<n;i++){lum[i]=.299*lay[0][i]+.587*lay[1][i]+.114*lay[2][i];ins[i]=dist[i]<0?1:0;}
   const flat=v=>{const a=blur(v.map((z,i)=>z*ins[i]),w,h,.09*f.w),b=blur(ins,w,h,.09*f.w);return a.map((z,i)=>z/Math.max(.02,b[i]));},even=flat(lum),mid2=[0,1,2].map(c=>{const z=new Float32Array(n);for(let i=0;i<n;i++)z[i]=lay[c][i]-lum[i];return z;}),soft=mid2.map(flat),mean=mid2.map(z=>median(z.filter((_,i)=>ins[i])));
-  const rampLum=item.ramp?item.ramp[9]:null,rl=rampLum?.299*rampLum[0]+.587*rampLum[1]+.114*rampLum[2]:0;
-  const deep=1-(item.shade??1);
+  const rampLum=item.ramp?item.ramp[item.match?11:9]:null,rl=rampLum?.299*rampLum[0]+.587*rampLum[1]+.114*rampLum[2]:0;
+  const deep=1-(item.shade??1),lift=item.match&&rampLum?rl-median(even.filter((_,i)=>dist[i]<-.1*f.w)):0; // match: brightness and hue of the whole mouth, only the surface comes from the lending tooth
   for(let i=0;i<n;i++){if(dist[i]>1e5)continue;const inside=Math.max(0,-dist[i])/f.w,d=depth[i],fall=lum[i]-even[i],side=1-smooth(0,.17,inside),rim=1-smooth(0,.05,inside),neck=1-smooth(0,.42,d),tip=smooth(.84,1,d);
-   const y=even[i]-4+(fall<0?.6:.9)*fall+relief[i]*.75+slow[i]*1.8+(item.light??0)*45-8*side-4.5*rim-6*neck-3*tip,warm=.25+.4*side+.8*neck+.45*rim-.3*tip+deep*2.2;
-   for(let c=0;c<3;c++){const hue=rampLum?mean[c]*.7+(rampLum[c]-rl)*.3:mean[c];lay[c][i]=clamp((y*(1-deep)+hue+(soft[c][i]-mean[c])*.7+warm*[5.2,-1.9,-7.5][c])*tone,0,255);}}
+   const y=even[i]+lift-4+(fall<0?.6:.9)*fall+relief[i]*.75+slow[i]*1.8+(item.light??0)*45-8*side-4.5*rim-6*neck-3*tip,warm=.25+.4*side+.8*neck+.45*rim-.3*tip+deep*2.2;
+   for(let c=0;c<3;c++){const hue=rampLum?(item.match?rampLum[c]-rl:mean[c]*.7+(rampLum[c]-rl)*.3):mean[c];lay[c][i]=clamp((y*(1-deep)+hue+(soft[c][i]-mean[c])*(item.match?.35:.7)+warm*[5.2,-1.9,-7.5][c])*tone,0,255);}}
  }else if(item.ramp){ // no tooth to lend its surface: the light of a real photographed tooth, in the colour and contrast of this patient
   const slow=softNoise(w,h,.13*f.w,item.n),fine=softNoise(w,h,1,item.n+50),top=item.ramp.at(-1),lumOf=c=>.299*c[0]+.587*c[1]+.114*c[2],T0=lumOf(item.ramp[11]),gain=clamp((lumOf(top)-lumOf(item.ramp[2]))/38,1,1.6),own0=lumOf(target),tint=target.map(z=>z+T0-own0),room=Math.max(6,lumOf(top)-T0+4),l=new Float32Array(n),list=[];
   for(let i=0;i<n;i++){if(dist[i]>1e5)continue;l[i]=.299*lay[0][i]+.587*lay[1][i]+.114*lay[2][i];if(dist[i]<-.02*f.w)list.push(l[i]);}
@@ -294,7 +294,7 @@ export function restoreTooth(im,library,item,colours){
   if(mask[i]<=0)continue;
   // The tooth comes out from under the gum: gum that is there stays in front of the first millimetre of the neck,
   // and its edge throws a soft, slightly red shadow on the enamel.
-  const under=item.ramp?1-smooth(.08,.2,depth[i]):1-smooth(.3,.5,depth[i]),lip=Math.max(0,-d)/f.w,m=mask[i]*(1-gumNear[i]*under*(1-smooth(.02,.05,lip))),k=under*(1-smooth(0,.055,lip));
+  const under=item.ramp?1-smooth(.08,.2,depth[i]):1-smooth(.3,.5,depth[i]),lip=Math.max(0,-d)/f.w,m=mask[i]*(1-(item.clean?0:gumNear[i])*under*(1-smooth(.02,.05,lip))),k=under*(1-smooth(0,.055,lip));
   for(let c=0;c<3;c++)out[j+c]=out[j+c]*(1-m)+lay[c][i]*(1-k*(item.ramp?[.07,.17,.16]:[.2,.34,.36])[c])*m;
  }
  return {ok:true,patch:{x:X0,y:Y0,width:w,height:h,data:out}};
@@ -371,3 +371,4 @@ export function restoreSpan(im,library,spec,colours){
  }
  return {ok:true,image:out};
 }
+export {blur,clamp,smooth,toOutline,vary,labOf};

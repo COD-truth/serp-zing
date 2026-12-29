@@ -142,3 +142,7 @@ Added scaling, composite and crown steps on the patient photo (`docs/TREATMENT_S
 ## Bridge, partial denture and safer scaling
 
 Added a bridge or removable partial denture over several upper teeth (three taps, four handles). Scaling now refuses views without gum, ignores beard, lips and the empty mouth, and no longer touches deep stains far from the gum: stress tests had shown it whitening a cavity and grooves on molars seen from above. Exported cases are now version 7; versions 1 to 6 still open. The denture base now takes the colour of the gum beside it, complete dentures were added, and a finder lists possible treatments from the teeth the dentist marks. New bridge and denture teeth looked pasted on: too dark and yellow, outlined in grey, mirrored, and lit from another photo. They now borrow the surface, shade and light of the patient's own teeth.
+
+## Automatic scan
+
+One press now finds the teeth and draws every possible treatment. A 1 MB network trained on the public Dentalai photos runs on the device; gum is rebuilt from pieces of real gum instead of averages, which looked blurred. Exported cases are now version 8; versions 1 to 7 still open.

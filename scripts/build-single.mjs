@@ -7,7 +7,7 @@ import {gzipSync} from 'node:zlib';
 const root=resolve(dirname(new URL(import.meta.url).pathname),'..'),dist=join(root,'dist'),assets=join(dist,'assets');
 const esbuild=createRequire(resolve(process.argv[2]||'.')+'/')('esbuild');
 const out=process.argv[3]||join(root,'offline','SERP-ZING_Complet_Hors_Ligne.html');
-const mime={'.webp':'image/webp','.svg':'image/svg+xml','.json':'application/json','.gz':'application/gzip','.html':'text/html','.png':'image/png'};
+const mime={'.webp':'image/webp','.svg':'image/svg+xml','.json':'application/json','.gz':'application/gzip','.html':'text/html','.png':'image/png','.bin':'application/octet-stream'};
 const files={};
 (function walk(d){for(const n of readdirSync(d)){const p=join(d,n);if(statSync(p).isDirectory()){walk(p);continue;}
  const e=extname(n);if(!mime[e])continue;{const k='assets/'+relative(assets,p).replaceAll('\\','/');files[k]=e==='.json'?'data:application/x-gz-json;base64,'+gzipSync(readFileSync(p),{level:9}).toString('base64'):'data:'+mime[e]+';base64,'+readFileSync(p).toString('base64');}}})(assets);

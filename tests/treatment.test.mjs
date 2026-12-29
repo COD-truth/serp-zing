@@ -68,13 +68,16 @@ test('a version 7 case keeps bridges and dentures; bad ones are refused',()=>{
 
 test('the finder lists possible treatments from the marked teeth and never picks one',()=>{
  assert.deepEqual(treatmentOptions({}),[]);
- const o=treatmentOptions({12:'weak',11:'missing',21:'missing',23:'missing'}),by=Object.fromEntries(o.map(x=>[x.id,x]));assert.deepEqual(o.map(x=>x.id),['bridge','long','partial','total']);
- assert.deepEqual(by.bridge.pillars,[13,22,24]);assert.deepEqual(by.bridge.replaced,[12,11,21,23]);assert.deepEqual(by.bridge.notes,[]);assert.deepEqual([by.long.from,by.long.to],[15,25]);assert.deepEqual([by.partial.from,by.partial.to],[12,23]);assert.ok(by.total.notes.includes('extract'));
- // no back tooth: no bridge there, and the partial denture says so
- const free=treatmentOptions({24:'missing',25:'missing',26:'missing'});assert.deepEqual(free.map(x=>x.id),['partial','total']);assert.ok(free[0].notes.includes('freeend'));
- const none=treatmentOptions(Object.fromEntries(SPAN_ORDER.map(n=>[n,'missing'])));assert.deepEqual(none.map(x=>x.id),['total']);assert.ok(!none[0].notes.includes('extract'));
- assert.ok(treatmentOptions({13:'missing',12:'missing',11:'missing',21:'missing'})[0].notes.includes('long'));
- for(const x of o)assert.doesNotThrow(()=>validatePlan({scaling:0,teeth:[],spans:[{...span,from:x.from,to:x.to,kind:x.kind,option:x.id}]}));
+ const o=treatmentOptions({12:'weak',11:'missing',21:'missing',23:'missing'}),by=Object.fromEntries(o.map(x=>[x.id,x]));assert.deepEqual(o.map(x=>x.id),['implant','small','bridge','long','partial','total']);
+ assert.deepEqual(by.bridge.pillars,[13,22,24]);assert.deepEqual(by.bridge.replaced,[12,11,21,23]);assert.deepEqual([by.long.from,by.long.to],[15,25]);assert.deepEqual([by.small.from,by.small.to],[22,24]);assert.ok(by.small.notes.includes('part'));
+ // implants and a partial denture leave the standing 22 alone
+ assert.deepEqual(by.implant.teeth,[12,11,21,23]);assert.deepEqual(by.partial.teeth,[12,11,21,23]);assert.ok(by.total.notes.includes('extract'));
+ const free=treatmentOptions({24:'missing',25:'missing',26:'missing'});assert.deepEqual(free.map(x=>x.id),['implant','partial','total']);assert.ok(free[1].notes.includes('freeend'));
+ const none=treatmentOptions(Object.fromEntries(SPAN_ORDER.map(n=>[n,'missing'])));assert.deepEqual(none.map(x=>x.id),['implant','total']);assert.ok(!none.at(-1).notes.includes('extract'));
+ assert.ok(treatmentOptions({13:'missing',12:'missing',11:'missing',21:'missing'}).find(x=>x.id==='bridge').notes.includes('long'));
+ // nothing is planned on teeth that the photo does not show
+ const part=treatmentOptions({11:'missing'},[14,13,12,21,22]);assert.deepEqual(part.at(-1).teeth,[14,13,12,11,21,22]);
+ for(const x of o)if(x.kind!=='implant')assert.doesNotThrow(()=>validatePlan({scaling:0,teeth:[],spans:[{...span,from:x.from,to:x.to,kind:x.kind,option:x.id}]}));
 });
 test('tooth marks and the shown option are kept in the case, bad ones refused',()=>{
  const spans=[{...span,option:'bridge'},{...span,kind:'total',option:'total'}],p=validatePlan({scaling:0,teeth:[],spans,shown:0,status:{12:'weak'}});assert.equal(p.shown,0);assert.deepEqual(p.status,{12:'weak'});
