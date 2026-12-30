@@ -41,6 +41,13 @@ Old teeth are replaced by real pieces of the patient's own gum (nearest-patch fi
 
 The list never ranks or chooses. No root-surface rule (Ante's law) is used: a published critical summary of a systematic review (PubMed 17594371) found no scientific evidence that requires it. X-rays, gum probing, mobility, the bite and the patient's wishes decide. How well the scan works is written in `tools/teeth-net/README.md`.
 
+### Lower teeth, new smile, whitening
+
+- **Lower teeth** scans the lower row of the same photo, with numbers 31 to 47. One row at a time.
+- **Smile makeover (veneers)** appears when the upper front teeth are all there and stand in one row. The patient's own teeth are reshaped, not redrawn: the gum line stays, the biting edges of the four incisors come onto one curve, small gaps close, chips fill up, the shade becomes even. Canines only change shade. Crowded or high teeth are not straightened, so the makeover is not offered for them.
+- **Whitening** changes only the shade of enamel. Crowns and fillings do not get lighter in real life; the picture cannot tell them apart.
+- **Shade**: natural, lighter or very light, for both. These steps are for discussion and are not a shade guide.
+
 Without a scan, teeth can still be marked by hand and a bridge or denture placed with three taps.
 
 ## When scaling holds back

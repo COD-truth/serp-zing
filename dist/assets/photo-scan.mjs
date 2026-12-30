@@ -1,14 +1,20 @@
 // Reads a front photo: outlines every tooth, separates upper from lower, guesses the numbers, finds gaps and broken teeth.
 // The result is a proposal for the dentist to check, never a diagnosis.
-import {findMaps} from './tooth-finder.mjs?v=0.32';
-import {SPAN_ORDER,AUTO_ORDER} from './photo-core.mjs?v=0.32';
+import {findMaps} from './tooth-finder.mjs?v=0.33';
+import {SPAN_ORDER,AUTO_ORDER} from './photo-core.mjs?v=0.33';
 const smoothStep=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
 const mid=a=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[s.length>>1]:0;};
 export const WIDTH={1:1,2:.77,3:.84,4:.7,5:.64,6:.86,7:.7};
+export const LOWER_WIDTH={1:.62,2:.68,3:.8,4:.8,5:.78,6:1.05,7:.95};
 const ORDER=AUTO_ORDER;
-export function scanPhoto(im){
- const W=im.width,H=im.height,maps=findMaps(im),gw=Math.min(560,W),k=W/gw,gh=Math.round(H/k),N=gw*gh,T=new Float32Array(N),C=new Float32Array(N),D=new Float32Array(N);
- for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const i=y*gw+x,u=(x+.5)/gw,v=(y+.5)/gh;T[i]=maps.at(0,u,v);C[i]=maps.at(1,u,v);D[i]=maps.at(2,u,v);}
+export const flipRows=im=>{const {width:w,height:h,data}=im,out=new Uint8ClampedArray(data.length);for(let y=0;y<h;y++)out.set(data.subarray(y*w*4,(y+1)*w*4),(h-1-y)*w*4);return {width:w,height:h,data:out};};
+// arch 'lower': the photo is read upside down, so that the lower teeth hang from their gum like upper ones.
+// Teeth keep upper codes inside (11 stands for 41, 21 for 31); toothNumber gives the real number.
+export const toothNumber=(n,arch)=>arch==='lower'?(n<20?n+30:n+10):n;
+export function scanPhoto(photo,{arch='upper'}={}){
+ const flip=arch==='lower',im=flip?flipRows(photo):photo,widths=flip?LOWER_WIDTH:WIDTH;
+ const W=im.width,H=im.height,maps=findMaps(photo),gw=Math.min(560,W),k=W/gw,gh=Math.round(H/k),N=gw*gh,T=new Float32Array(N),C=new Float32Array(N),D=new Float32Array(N);
+ for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const i=y*gw+x,u=(x+.5)/gw,v=flip?1-(y+.5)/gh:(y+.5)/gh;T[i]=maps.at(0,u,v);C[i]=maps.at(1,u,v);D[i]=maps.at(2,u,v);}
  // one group of centre pixels = one tooth; the rest of the tooth goes to the nearest centre
  const label=new Int16Array(N),teeth=[];const queue=[];
  for(let s=0;s<N;s++){if(label[s]||C[s]<.5)continue;const id=teeth.length+1,q=[s];label[s]=id;for(let a=0;a<q.length;a++){const i=q[a],x=i%gw;for(const o of [x?i-1:-1,x<gw-1?i+1:-1,i-gw,i+gw])if(o>=0&&o<N&&!label[o]&&C[o]>=.5){label[o]=id;q.push(o);}}
@@ -45,15 +51,18 @@ export function scanPhoto(im){
    more.push([t,part(A,t.id),part(C2,id)]);}
   for(const [t,a,b] of more)upper.splice(upper.indexOf(t),1,a,b);}
  for(const t of upper){t.h=t.a1-t.a0;t.w=t.b1-t.b0;t.neck=[t.cx+t.e[0]*t.a0,t.cy+t.e[1]*t.a0];t.edge=[t.cx+t.e[0]*t.a1,t.cy+t.e[1]*t.a1];}
- const n=upper.length,order=ORDER,V=order.map(a=>WIDTH[a%10]);let win=null;
+ const n=upper.length,order=ORDER,V=order.map(a=>widths[a%10]);let win=null;
  // which numbers fit the widths and the gaps best?
  const wBig=Math.max(...upper.map(t=>t.w));
+ const front3=upper.filter(t=>Math.abs(t.cx-gw/2)<.32*gw&&t.decay<.3&&t.h>.95*t.w),wMain=Math.max(...(front3.length?front3:upper).map(t=>t.w)); // a space holds two teeth only when it is clearly wider than the widest front tooth
  for(let s=wBig*.75;s<=wBig*1.7;s*=1.05)for(let a=0;a<order.length;a++){let p=a,cost=(upper[0].w/s-V[a])**2,num=[a],bad=false;
-  for(let i=1;i<n&&!bad;i++){const gap=(upper[i].left-upper[i-1].right)/s;let pick=null,sum=0;for(let m=0;p+1+m<order.length&&m<7;m++){const c=1.6*(gap-sum*.96)**2+(upper[i].w/s-V[p+1+m])**2*(upper[i].decay>.25?.3:1)+(m&&gap<.3?.5:0);if(!pick||c<pick.c)pick={c,m};sum+=V[p+1+m];}if(!pick){bad=true;break;}cost+=pick.c;p+=1+pick.m;num.push(p);}
+  for(let i=1;i<n&&!bad;i++){const gap=(upper[i].left-upper[i-1].right)/s;let pick=null,sum=0;for(let m=0;p+1+m<order.length&&m<7;m++){const c=1.6*(gap-sum*.96)**2+(upper[i].w/s-V[p+1+m])**2*(upper[i].decay>.25?.3:1)+(m&&gap<.35?1.5:0)+.09*m+(!m&&gap>.45?1:0)+(m?6*Math.max(0,sum*.96-(upper[i].left-upper[i-1].right)/wMain-.42)**2:0); // the fewest teeth that fill the space; an open space is never ignored
+    if(!pick||c<pick.c)pick={c,m};sum+=V[p+1+m];}if(!pick){bad=true;break;}cost+=pick.c;p+=1+pick.m;num.push(p);}
   if(bad)continue;
   // the middle of the mouth lies between 11 and 21
   const iL=order.indexOf(11);let x=null;for(let i=0;i<n;i++)if(num[i]===iL)x=upper[i].right;else if(num[i]===iL+1&&x===null)x=upper[i].left;if(x===null){let i=num.findIndex(z=>z>iL);if(i<0)x=upper[n-1].right+s*(iL-num[n-1]);else if(i===0)x=upper[0].left-s*(num[0]-iL-1);else{const A=upper[i-1].right,B=upper[i].left,l=V.slice(num[i-1]+1,iL+1).reduce((q,z)=>q+z,0),r=V.slice(iL+1,num[i]).reduce((q,z)=>q+z,0);x=A+(B-A)*l/Math.max(.01,l+r);}}
   cost+=.5*((x-gw/2)/s)**2;if(!win||cost<win.cost)win={cost,num,s,x};}
+ if(!win)return {ok:false,reason:'unclear',count:list.length}; // more teeth than one row can hold
  upper.forEach((t,i)=>{t.n=order[win.num[i]];});
  // the gum line and the biting line, from the teeth that look whole
  const tall=mid(upper.filter(t=>t.decay<.15).map(t=>t.h))||mid(upper.map(t=>t.h)),whole=upper.filter(t=>t.decay<.15&&t.h>.75*tall),fit=(key,list)=>{const P=(list.length>=2?list:upper).map(t=>t[key]),k=P.length>=4?3:2;let w=P.map(()=>1),c=[0,0,0];for(let r=0;r<6;r++){const M=Array.from({length:k},()=>new Float64Array(k+1));P.forEach(([x,y],i)=>{const z=[1,(x-win.x)/gw,((x-win.x)/gw)**2];for(let a=0;a<k;a++){for(let b=0;b<k;b++)M[a][b]+=w[i]*z[a]*z[b];M[a][k]+=w[i]*z[a]*y;}});for(let a=0;a<k;a++)M[a][a]+=1e-4*(a===2?40:1);for(let a=0;a<k;a++){for(let b=0;b<k;b++)if(b!==a){const f=M[b][a]/M[a][a];for(let c=a;c<=k;c++)M[b][c]-=f*M[a][c];}}c=[0,0,0].map((_,a)=>a<k?M[a][k]/M[a][a]:0);w=P.map(([x,y])=>{const z=(x-win.x)/gw,d=Math.abs(y-c[0]-c[1]*z-c[2]*z*z);return 1/Math.max(1,d/(.06*tall));});}return x=>{const z=(x-win.x)/gw;return c[0]+c[1]*z+c[2]*z*z;};};
@@ -65,5 +74,5 @@ export function scanPhoto(im){
  const first=order.indexOf(upper[0].n),last=order.indexOf(upper[n-1].n);for(let a=first+1;a<last;a++)if(!upper.some(t=>t.n===order[a]))status[order[a]]='missing';
  // a gap must look empty: tooth-like pixels there mean that the scan is unsure, and an unsure scan is not shown
  for(let i=1;i<n;i++){const a=upper[i-1],b=upper[i];if(!order.slice(order.indexOf(a.n)+1,order.indexOf(b.n)).length)continue;let c=0,m=0;for(let x=a.right+2;x<b.left-1;x++){const y0=neckLine(x)+.35*tall,y1=neckLine(x)+.7*tall;for(let y=Math.max(0,Math.round(y0));y<Math.min(gh,y1);y++){m++;const [r,g,bl]=rgb(x,y);if(T[y*gw+x]>.35||(r>150&&g/r>.82&&bl/r>.62))c++;}}if(!m||c/m>.45)return {ok:false,reason:'unclear',count:list.length};}
- return {ok:true,W,H,k,gw,gh,label,T,C,D,upper,lower:list.filter(t=>!t.upper),middle:win.x,unit:win.s,tall,neckLine,edgeLine,status,seen:upper.map(t=>t.n),fit:win.cost/n};
+ return {ok:true,arch,flip,widths,W,H,k,gw,gh,label,T,C,D,upper,lower:list.filter(t=>!t.upper),middle:win.x,unit:win.s,tall,neckLine,edgeLine,status,seen:upper.map(t=>t.n),fit:win.cost/n};
 }

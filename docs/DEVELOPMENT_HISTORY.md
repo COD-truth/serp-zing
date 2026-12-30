@@ -146,3 +146,24 @@ Added a bridge or removable partial denture over several upper teeth (three taps
 ## Automatic scan
 
 One press now finds the teeth and draws every possible treatment. A 1 MB network trained on the public Dentalai photos runs on the device; gum is rebuilt from pieces of real gum instead of averages, which looked blurred. Exported cases are now version 8; versions 1 to 7 still open.
+
+## Hidden-tooth test, smile makeover, whitening, lower teeth
+
+**The test.** On the public test photos accepted by the scan, one healthy front tooth is painted out (gum colour above, dark below). The app must notice it and draw it again; the drawing is compared with the real tooth. The finder network never trained on these photos, but the drawing rules were adjusted while looking at this test, so the numbers are a little flattering.
+
+| | Upper, before | Upper, now | Lower (new) |
+|---|---|---|---|
+| Teeth hidden | 113 | 113 | 105 |
+| Seen and redrawn | 106 | 105 | 98 |
+| Right tooth number | 94 % | 94 % | 95 % |
+| Exactly one tooth drawn in the space | 78 % | 80 % | 85 % |
+| Overlap with the real tooth (median) | 75 % | 79 % | 73 % |
+| Shade error (median) | 3.8 | 3.1 | 4.3 |
+
+"Seen" counts a gap or a broken tooth marked at the right place. Shade error is the colour distance (CIELAB) between the drawn and the real tooth, only for patients whose left and right tooth look alike; those two real teeth differ by 2.5 (upper) and 3.0 (lower).
+
+What changed: a new single tooth takes its height and, when it is a good model, its outline from the matching tooth on the other side, and its shade from the closest teeth. A space gets two teeth only when it is clearly wide enough. Gum is no longer painted in the dark beside the last tooth.
+
+**Smile makeover.** A first version drew six new teeth: flat, grey, lumpy. It was dropped. The shipped one stretches the patient's own tooth surface to the new edge. It was judged by eye on about 30 public photos; there is no measured score, because no photo shows the real result.
+
+**Known weaknesses.** One in five redrawn upper spaces still gets a wrong number of teeth. Gum above a complete denture can look flat. A wrong tooth number can put the makeover on the wrong teeth: check the chart first.

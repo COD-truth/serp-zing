@@ -26,9 +26,10 @@ const box=P=>{const x=P.map(p=>p[0]),y=P.map(p=>p[1]);return {x0:Math.min(...x),
 const fuller=(k,depth)=>+k===1?1+.13*smooth(.5,.95,depth):1;
 // Replacement teeth rest on the ridge and touch their neighbours, so their necks are wider than those of a natural tooth
 const neckWide=(item,d)=>1+(item.full??0)*(1-smooth(.05,.62,d));
-const unitOf=item=>SHAPES[item.n%10].unit.map(([x,y])=>[clamp(x+Math.sign(x)*(.5-Math.abs(x))*Math.min(1,Math.abs(x)/.3)*(neckWide(item,y)-1)*1.6,-.5,.5),y]);
+const unitOf=item=>item.outline??SHAPES[item.n%10].unit.map(([x,y])=>[clamp(x+Math.sign(x)*(.5-Math.abs(x))*Math.min(1,Math.abs(x)/.3)*(neckWide(item,y)-1)*1.6,-.5,.5),y]);
 const SHAPES=Object.fromEntries(Object.entries(RAW).map(([k,P])=>{const c=curve(P),b=box(c),w=b.x1-b.x0,h=b.y1-b.y0;return [k,{...b,w,h,ratio:w/h,unit:c.map(([x,y])=>{const d=(y-b.y0)/h;return [clamp((x-(b.x0+b.x1)/2)/w*fuller(k,d),-.5,.5),d];})}];}));
 SHAPES[4]={...SHAPES[3]};SHAPES[5]={...SHAPES[3]};SHAPES[6]={...SHAPES[3]};
+export const naturalOutline=n=>SHAPES[n%10].unit;
 export const naturalRatio=n=>SHAPES[n%10].ratio;
 
 function sample(im,x,y,out){

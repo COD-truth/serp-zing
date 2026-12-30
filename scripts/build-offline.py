@@ -5,9 +5,10 @@ root=Path(__file__).resolve().parents[1]
 src=root/'dist'; a=src/'assets'
 html=(src/'index.html').read_text();css=(a/'phone.css').read_text()
 asset=lambda n:b64encode((a/n).read_bytes()).decode('ascii')
-body=[]
+body=[];wanted=[];given={}
 for n in ['edge-repair','tooth-copy','treatment','capture-core','photo-prosthesis','enamel-photo','photo-models/meta','photo-mesh-sprites','bridge-inspection','photo-core','tooth-finder','fill','photo-scan','auto','guided-camera','phone']:
  s=(a/(n+'.mjs')).read_text()
+ wanted+=[(n,m[2],[x.split(' as ')[0].strip() for x in m[1].split(',')]) for m in re.finditer(r'^import \{([^}]*)\} from \'\./([\w-]+)\.mjs',s,flags=re.M)]
  s=re.sub(r'^import [^\n]*\n|^export \{[^\n]*\};\n','',s,flags=re.M)
  s=re.sub(r'^export ', '', s,flags=re.M)
  if n=='edge-repair':
@@ -19,15 +20,17 @@ for n in ['edge-repair','tooth-copy','treatment','capture-core','photo-prosthesi
  if n=='guided-camera':
   s=s.replace("const r=await fetch('./assets/model-upper.webp');if(!r.ok)throw new Error('practice-image');", "const r={blob:async()=>embeddedPhoto(upperImage)};")
  if n=='treatment':
-  names='photoColours,crownColours,scaleTeeth,restoreTooth,restoreSpan,spanTeeth,toothFrame,fittedOutline,naturalRatio,blur,clamp,smooth,toOutline,vary'
+  names='photoColours,crownColours,scaleTeeth,restoreTooth,restoreSpan,spanTeeth,toothFrame,fittedOutline,naturalRatio,naturalOutline,blur,clamp,smooth,toOutline,vary'
+  given[n]=names.split(',')
   s='const TREATMENT=(()=>{\n'+s+'\nreturn {'+names+'};\n})(),{photoColours,crownColours,scaleTeeth,restoreTooth,restoreSpan,spanTeeth,toothFrame,fittedOutline,naturalRatio}=TREATMENT;'
  if n in ('tooth-finder','fill','photo-scan','auto'):
   # helper names repeat between modules, so each one keeps its own scope
-  give={'tooth-finder':'useNetwork,hasNetwork,findMaps','fill':'fillHole','photo-scan':'scanPhoto,WIDTH','auto':'drawTreatment'}[n]
-  take='const {blur,clamp,smooth,toOutline,vary}=TREATMENT;\n' if n=='auto' else ''
+  give={'tooth-finder':'useNetwork,hasNetwork,findMaps','fill':'fillHole','photo-scan':'scanPhoto,flipRows,toothNumber','auto':'drawTreatment,straightEnough'}[n]
+  given[n]=give.split(',')
+  take='const {blur,clamp,smooth,toOutline,vary,naturalOutline}=TREATMENT;\n' if n=='auto' else ''
   s='const {'+give+'}=(()=>{\n'+take+s+'\nreturn {'+give+'};\n})();'
  if n=='phone':
-  net="const [a,b]=await Promise.all([fetch('./assets/teeth-net.json?v=0.32'),fetch('./assets/teeth-net.bin?v=0.32')]);if(!a.ok||!b.ok)throw new Error('library');useNetwork(await a.json(),await b.arrayBuffer());"
+  net="const [a,b]=await Promise.all([fetch('./assets/teeth-net.json?v=0.33'),fetch('./assets/teeth-net.bin?v=0.33')]);if(!a.ok||!b.ok)throw new Error('library');useNetwork(await a.json(),await b.arrayBuffer());"
   assert net in s
   s=s.replace(net,'useNetwork(teethNet,Uint8Array.from(atob(teethWeights),c=>c.charCodeAt(0)).buffer);')
   for old,new in (("const steps=await fetch('./assets/demo-plan.webp');if(!steps.ok)throw new Error();S.photos.mouth=await withImage(await steps.blob(),",'S.photos.mouth=await withImage(embeddedPhoto(planImage),'),("const r=await fetch('./assets/demo-phone.webp');if(!r.ok)throw new Error('library');",'const r={blob:async()=>embeddedPhoto(demoImage)};')):
@@ -46,6 +49,9 @@ for n in ['edge-repair','tooth-copy','treatment','capture-core','photo-prosthesi
   s=s.replace("$('captureStep').onclick=()=>$(VIEWS.find(key=>!S.photos[key])?.concat('CameraButton')??(S.view+'CameraButton')).click();", "$('captureStep').onclick=()=>$(VIEWS.find(key=>!S.photos[key])?.concat('FileButton')??(S.view+'FileButton')).click();")
   s=s.replace("tr('SERP-ZING · Consultation photo','SERP-ZING · Photo consultation')", "tr('SERP-ZING · Studio photo hors ligne','SERP-ZING · Offline photo studio')")
  body.append(s)
+for n,source,names in wanted:
+ missing=[x for x in names if x and x not in given.get(source,names)]
+ assert not missing,f'{n} needs {missing} from {source}: add it to the list above'
 html=re.sub(r'<link rel="icon"[^>]*><link rel="stylesheet"[^>]*>',lambda _:'''<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'"><link rel="icon" href="data:,"><style>'''+css+'\n</style>',html,count=1)
 html=html.replace('<html lang="fr">','<html lang="fr" data-offline="true">',1)
 html=html.replace('class="mark" href="./"','class="mark" href="#photoHome"').replace('id="navGallery"','id="navGallery" hidden').replace('id="photoGallery"','id="photoGallery"')
