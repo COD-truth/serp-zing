@@ -89,3 +89,4 @@ body{background:#eef3f5 linear-gradient(180deg,#e2edf0 0,#eef3f5 380px) no-repea
 .option-list .pick:focus-visible{outline:3px solid #0d7e79;outline-offset:3px;border-radius:9px}
 .shift-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .tooth-chart [data-state=hidden]{opacity:.45}
+#lightRow{margin:10px 0 14px}

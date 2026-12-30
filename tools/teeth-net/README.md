@@ -12,6 +12,7 @@
 |---|---|
 | Overlap with hand-drawn tooth area | 88 % |
 | Overlap with hand-drawn decay | 57 % |
+| Photos accepted by the scan, lower teeth (30 December) | 125 |
 | Photos accepted by the scan | 123 (the others: views from above, side views, far away, or unsure) |
 | Teeth found one by one on accepted photos | 82 % (1,128 of 1,381); 18 % of the outlines drawn are not one whole tooth |
 

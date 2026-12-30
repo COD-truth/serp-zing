@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
-import {fillHole} from '../dist/assets/fill.mjs';import {useNetwork,runNetwork} from '../dist/assets/tooth-finder.mjs?v=0.32';import {scanPhoto} from '../dist/assets/photo-scan.mjs?v=0.32';import {drawTreatment,placeTeeth} from '../dist/assets/auto.mjs?v=0.32';import {treatmentOptions,validatePlan} from '../dist/assets/photo-core.mjs?v=0.32';
+import {fillHole} from '../dist/assets/fill.mjs';import {useNetwork,runNetwork} from '../dist/assets/tooth-finder.mjs?v=0.33';import {scanPhoto,toothNumber} from '../dist/assets/photo-scan.mjs?v=0.33';import {drawTreatment,placeTeeth,straightEnough,lighter} from '../dist/assets/auto.mjs?v=0.33';import {treatmentOptions,validatePlan} from '../dist/assets/photo-core.mjs?v=0.33';
 const net=JSON.parse(readFileSync(new URL('../dist/assets/teeth-net.json',import.meta.url))),raw=readFileSync(new URL('../dist/assets/teeth-net.bin',import.meta.url));useNetwork(net,raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length));
 // A drawn mouth: gum, dark inside, upper and lower teeth. No photograph.
 const W=720,H=480,enamel=[232,220,200],gum=[204,120,124],wide=[52,56,60,58,62,80,80,62,58,60,56,52],numbers=[16,15,14,13,12,11,21,22,23,24,25,26];
@@ -33,3 +33,15 @@ test('a version 8 case keeps the numbers and the shown treatment; bad ones are r
  const plan={scaling:0,teeth:[],status:{11:'missing'},auto:{seen:[13,12,21,22],show:'implant:11-11',tone:1}};assert.deepEqual(validatePlan(plan).auto,plan.auto);
  for(const auto of [{seen:[12,13]},{seen:[12,12]},{seen:[41]},{seen:[12],show:'<img>'},{seen:'12'}])assert.throws(()=>validatePlan({...plan,auto}),/invalid/);
 });
+test('a complete smile gets a makeover and whitening; a gap in front gets no makeover',()=>{
+ const im=mouth(),before=im.data.slice(),s=scanPhoto(im),o=treatmentOptions(s.status,s.seen);assert.deepEqual(o.map(x=>x.id),['veneer','white']);assert.ok(!treatmentOptions({11:'missing'},[14,13,12,21,22,23]).some(x=>x.id==='veneer'));assert.deepEqual(treatmentOptions({}),[]);
+ const at=(d,x,y)=>[...d.slice((y*W+x)*4,(y*W+x)*4+3)],t=s.upper.find(t=>t.n===11),x=Math.round(t.cx*s.k),y=Math.round(t.cy*s.k);
+ for(const k of o){const a=drawTreatment(im,library,s,k,s.status,{light:1}).image.data,b=drawTreatment(im,library,s,k,s.status,{light:2}).image.data;assert.deepEqual(im.data,before);assert.ok(at(a,x,y)[2]>at(before,x,y)[2],k.id);assert.ok(at(b,x,y)[2]>at(a,x,y)[2],k.id+' lighter');assert.deepEqual(at(a,20,20),at(before,20,20));assert.deepEqual(at(a,x,Math.round((t.neck[1]-.3*t.h)*s.k)),at(before,x,Math.round((t.neck[1]-.3*t.h)*s.k)));}
+ assert.ok(straightEnough(s,o[0].teeth));const bent={...s,upper:s.upper.map(t=>t.n===13?{...t,neck:[t.neck[0],t.neck[1]-.6*t.h]}:t)};assert.equal(straightEnough(bent,o[0].teeth),false);
+ const l=lighter([200,180,150],1);assert.ok(l[0]-l[2]<50&&l[1]>180);
+});
+test('lower teeth: read upside down, with lower numbers, and drawn back the right way up',()=>{
+ const im=mouth(),s=scanPhoto(im,{arch:'lower'});assert.ok(s.ok,s.reason);assert.equal(s.flip,true);assert.deepEqual([11,13,21,26].map(n=>toothNumber(n,'lower')),[41,43,31,36]);assert.equal(toothNumber(11,'upper'),11);
+ const n0=s.seen[2],status={[n0]:'weak'},o=treatmentOptions(status,s.seen).find(o=>o.id==='implant');assert.deepEqual(o.teeth,[n0]);const r=drawTreatment(im,library,s,o,status);assert.ok(r.ok);const at=(d,x,y)=>[...d.slice((y*W+x)*4,(y*W+x)*4+3)];assert.deepEqual(at(r.image.data,20,20),at(im.data,20,20));let n=0;for(let i=0;i<im.data.length;i+=4)if(Math.abs(im.data[i]-r.image.data[i])>20){n++;assert.ok(((i/4/W)|0)>H/2-20);}assert.ok(n>300);
+});
+test('arch and shade step are kept in the case',()=>{const plan={scaling:0,teeth:[],auto:{seen:[13,12,11,21,22],show:'white:13-22',tone:1,arch:'lower',light:2}};assert.deepEqual(validatePlan(plan).auto,plan.auto);assert.throws(()=>validatePlan({...plan,auto:{...plan.auto,light:9}}),/invalid/);});

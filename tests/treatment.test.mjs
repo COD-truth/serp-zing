@@ -76,7 +76,7 @@ test('the finder lists possible treatments from the marked teeth and never picks
  const none=treatmentOptions(Object.fromEntries(SPAN_ORDER.map(n=>[n,'missing'])));assert.deepEqual(none.map(x=>x.id),['implant','total']);assert.ok(!none.at(-1).notes.includes('extract'));
  assert.ok(treatmentOptions({13:'missing',12:'missing',11:'missing',21:'missing'}).find(x=>x.id==='bridge').notes.includes('long'));
  // nothing is planned on teeth that the photo does not show
- const part=treatmentOptions({11:'missing'},[14,13,12,21,22]);assert.deepEqual(part.at(-1).teeth,[14,13,12,11,21,22]);
+ const part=treatmentOptions({11:'missing'},[14,13,12,21,22]);assert.deepEqual(part.find(x=>x.id==='total').teeth,[14,13,12,11,21,22]);
  for(const x of o)if(x.kind!=='implant')assert.doesNotThrow(()=>validatePlan({scaling:0,teeth:[],spans:[{...span,from:x.from,to:x.to,kind:x.kind,option:x.id}]}));
 });
 test('tooth marks and the shown option are kept in the case, bad ones refused',()=>{
