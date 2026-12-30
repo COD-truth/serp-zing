@@ -4,7 +4,7 @@
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <meta name="theme-color" content="#102c40"><meta name="description" content="SERP-ZING : consultation dentaire sur photos du téléphone, simulation et compte rendu.">
  <title>SERP-ZING · Consultation photo</title>
- <link rel="icon" href="./assets/favicon.svg?v=0.8"><link rel="stylesheet" href="./assets/phone.css?v=0.30">
+ <link rel="icon" href="./assets/favicon.svg?v=0.8"><link rel="stylesheet" href="./assets/phone.css?v=0.32">
 </head>
 <body>
 <noscript><p class="picker-notice">Pour ajouter une photo, ouvrez SERP-ZING dans Chrome ou Safari. Si vous avez téléchargé le fichier HTML, ouvrez-le dans le navigateur, pas dans l’aperçu de fichiers.</p></noscript>
@@ -35,6 +35,18 @@
   <section id="photoWork" class="work card"><div class="work-head"><div><p class="kicker" data-en="02 / SIMULATE">02 / SIMULER</p><h2 id="photoViewTitle" tabindex="-1">Sourire de face</h2></div><button id="expandPhoto" class="button expand" aria-pressed="false">⛶ Agrandir</button></div>
    <div id="presentBar" class="present-bar" hidden><p><strong id="presentLabel">Cas fictif</strong><span data-en="Slide to compare the original photo and the proposed appearance.">Déplacez le curseur pour comparer la photo et l’aperçu proposé.</span></p><button id="presentReport" class="button contrast" data-en="Show sample report">Voir le compte rendu</button></div>
    <div class="stage-tools"><div class="segments" aria-label="Vues"><button id="viewFace" aria-pressed="true" data-en="Face">Visage</button><button id="viewMouth" aria-pressed="false" data-en="Mouth">Bouche</button><button id="viewUpper" aria-pressed="false" data-en="Upper arch">Arcade sup.</button></div><div class="segments" aria-label="Comparaison"><button id="photoBefore" aria-pressed="true" data-en="Before">Avant</button><button id="photoAfter" aria-pressed="false" data-en="After">Après</button><button id="photoCompare" aria-pressed="false" data-en="Compare">Comparer</button></div><label class="zoom"><span>Zoom</span><input id="photoZoom" type="range" min="1" max="5" step=".1" value="1"><output id="zoomValue">1×</output></label><button id="panPhoto" class="button compact" aria-pressed="false" data-en="Pan">Déplacer</button></div>
+   <section id="photoAuto" class="prosthesis-panel" hidden aria-labelledby="photoAutoHeading">
+    <div class="prosthesis-head"><div><p class="kicker" data-en="AUTOMATIC">AUTOMATIQUE</p><h3 id="photoAutoHeading" data-en="Which treatments are possible?">Quels traitements sont possibles ?</h3></div></div>
+    <p class="subtle" data-en="One press: the app finds the upper teeth, the gaps and the broken teeth, then draws each possible treatment. It runs on this device, the photo is not sent anywhere.">Un seul appui : l’application repère les dents du haut, les espaces et les dents cassées, puis dessine chaque traitement possible. Tout se fait sur cet appareil, la photo n’est envoyée nulle part.</p>
+    <div class="edit-actions"><button id="autoScan" type="button" class="button primary" data-en="Scan the photo">Analyser la photo</button></div>
+    <p id="autoStatus" class="subtle status" role="status" aria-live="polite"></p>
+    <details id="optionFinder" class="option-finder"><summary data-en="Teeth found: check them">Dents trouvées : vérifiez</summary>
+     <p class="subtle" data-en="Tap a tooth to correct it: once = weak or root, twice = missing, three times = good again.">Touchez une dent pour corriger : une fois = faible ou racine, deux fois = absente, trois fois = saine.</p>
+     <div id="toothChart" class="tooth-chart"></div>
+     <div id="shiftRow" hidden><p class="subtle" data-en="Wrong numbers? Move one side.">Numéros faux ? Déplacez un côté.</p><div class="shift-row"><button id="rightOut" type="button" class="button compact" aria-label="10 : + 1">← 1x</button><button id="rightIn" type="button" class="button compact" aria-label="10 : − 1">1x →</button><button id="leftIn" type="button" class="button compact" aria-label="20 : − 1">← 2x</button><button id="leftOut" type="button" class="button compact" aria-label="20 : + 1">2x →</button></div></div></details>
+    <div id="optionList" class="option-list"></div>
+    <p class="subtle" data-en="Possibilities to discuss, not a diagnosis. The app can miss a tooth or give a wrong number. X-rays, gum check, tooth mobility and the bite decide.">Des possibilités à discuter, pas un diagnostic. L’application peut manquer une dent ou se tromper de numéro. Les radios, le sondage, la mobilité et l’occlusion décident.</p>
+   </section>
    <section id="photoRepair" class="prosthesis-panel" hidden aria-labelledby="photoRepairHeading">
     <div class="prosthesis-head"><div><p class="kicker" data-en="BROKEN TOOTH">DENT CASSÉE</p><h3 id="photoRepairHeading" data-en="Rebuild only the broken part">Reconstruire seulement la partie cassée</h3></div></div>
     <p class="subtle" data-en="Tap three points on the missing edge: where the break starts, the corner tip as it should be, and where the break ends. Only the missing part is redrawn, from the same tooth’s own enamel; the rest of the photo is not touched. The rebuilt edge follows your three marks: it is an estimate drawn by the dentist, not a measurement.">Touchez trois points sur le bord manquant : là où la cassure commence, la pointe du coin telle qu’elle devrait être, puis là où la cassure se termine. Seule la partie manquante est redessinée, à partir de l’émail de la même dent ; le reste de la photo n’est pas modifié. Le bord reconstruit suit vos trois repères : c’est une estimation tracée par le praticien, pas une mesure.</p>
@@ -46,10 +58,6 @@
     <p class="subtle" data-en="Show the patient each step on their own photo. Choose the tooth and the treatment, then tap the middle of the neck at the gum and the middle of the biting edge. Upper front teeth, 13 to 23.">Montrez chaque étape sur la photo du patient. Choisissez la dent et le soin, puis touchez le milieu du collet, à la gencive, et le milieu du bord libre. Dents antérieures supérieures, de 13 à 23.</p>
     <div class="prosthesis-options"><label class="check"><input id="planScaling" type="checkbox"><span data-en="Scaling">Détartrage</span></label><label><span data-en="Scaling effect">Effet du détartrage</span><input id="planScalingAmount" type="range" min="20" max="100" value="80"></label></div>
     <div class="edit-actions"><button id="addPlanTooth" type="button" class="button primary" data-en="Treat a tooth">Traiter une dent</button><button id="addSpan" type="button" class="button primary" data-en="Add a bridge or denture">Ajouter un bridge ou une prothèse</button><button id="cleanSpot" type="button" class="button" hidden data-en="Correct the scaling">Corriger le détartrage</button><button id="undoSpot" type="button" class="button quiet" hidden data-en="Undo corrections">Annuler les corrections</button></div>
-    <details id="optionFinder" class="option-finder"><summary data-en="Which treatments are possible?">Quels traitements sont possibles ?</summary>
-     <p class="subtle" data-en="Tap each upper tooth: once = weak or root, twice = missing, three times = good again.">Touchez chaque dent du haut : une fois = faible ou racine, deux fois = absente, trois fois = saine.</p>
-     <div id="toothChart" class="tooth-chart"></div><div id="optionList" class="option-list"></div>
-     <p class="subtle" data-en="Possibilities to discuss, not a diagnosis. X-rays, gum check, tooth mobility and the bite decide. Implants can replace missing teeth too, after a 3D scan of the bone.">Des possibilités à discuter, pas un diagnostic. Les radios, le sondage, la mobilité et l’occlusion décident. Des implants peuvent aussi remplacer les dents absentes, après un cone beam.</p></details>
     <p id="planStatus" class="subtle status" role="status" aria-live="polite"></p><div id="planList" class="edit-list"></div>
    </section>
    <section id="photoCopy" class="prosthesis-panel" hidden aria-labelledby="photoCopyHeading">
@@ -131,6 +139,6 @@
 </dialog>
 <dialog id="phoneReport" class="report-dialog" aria-labelledby="phoneReportTitle"><div class="report-actions"><button id="closePhotoReport" class="button" data-en="Close">Fermer</button><button id="printPhotoReport" class="button primary" data-en="Print / save PDF">Imprimer / PDF</button></div><article id="phoneReportBody"></article></dialog>
 <div id="photoToast" class="toast" role="status" hidden></div>
-<script type="module" src="./assets/phone.mjs?v=0.31"></script>
+<script type="module" src="./assets/phone.mjs?v=0.32"></script>
 </body>
 </html>

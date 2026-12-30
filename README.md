@@ -77,7 +77,7 @@ npm test
 node tests/static-check.mjs
 ```
 
-Latest verification: 151 automated tests passed, and the broken-tooth demo and the three-tap flow were run in a real browser on the web app and on both offline files. Tests cover state, geometry, workflows, the calibration tool's arithmetic and the repository's patient-data guard; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
+Latest verification: 158 automated tests passed, and the broken-tooth demo and the three-tap flow were run in a real browser on the web app and on both offline files. Tests cover state, geometry, workflows, the calibration tool's arithmetic and the repository's patient-data guard; they do not establish clinical accuracy or real-device GPU appearance. Final WebGL rendering still needs verification on presentation devices.
 
 The calibration tool needs Python 3 with numpy and Pillow; its tests skip themselves when those are missing.
 
@@ -105,3 +105,7 @@ See `dist/assets/ATTRIBUTION.md`, `dist/assets/credits.html` and `dist/assets/ve
 This GitHub repository is public: everything committed here is visible to anyone, so no patient photographs, exported cases, scans, keys or tokens may ever be committed (see "Calibration and patient data"). No open-source licence is granted by this repository. Hosting is separate from the source. A Vercel project (`serp-zing`) and a Netlify site (`serpzing`) are both connected to this repository, and each builds a preview for every pull request. Both served the repository root, which has no `index.html`, so their addresses answered 404; `vercel.json` and `netlify.toml` now tell each of them to serve the `dist/` folder. Whether a merge to `main` also updates each main address depends on the production branch set in that dashboard, so check it there instead of assuming. `.openai/hosting.json` identifies the original hosted deployment and must not be reused to register an unrelated Site.
 
 This synchronization copies deployed source commit `0db6b6a993c8667c421f0d3d614cf3d5297749be` without changing its runtime files. Repository documentation, the portable offline builder, the offline output and the history bundle are included separately. The broader clinic workspace discussed in the project conversation is a roadmap, not a shipped feature set or an institutional endorsement.
+
+## Credits
+
+Tooth finder trained on the [Dentalai](https://datasetninja.com/dentalai) photos (CC BY 4.0), starting from MobileNetV3-small weights of [timm](https://github.com/huggingface/pytorch-image-models) (Apache-2.0). See `tools/teeth-net/README.md`.

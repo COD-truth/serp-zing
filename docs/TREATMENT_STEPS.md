@@ -30,11 +30,18 @@ The pink base takes its colour from the patient's own gum beside it.
 
 The new teeth of a bridge or denture take their surface from a healthy, separate upper tooth of the same patient when the photo shows one; its stains are evened out. Without one, the light of the app's own fictional teeth is used in the patient's colour and contrast, which looks a little less natural.
 
-## Which treatments are possible?
+## Which treatments are possible? (automatic)
 
-The dentist marks each upper tooth (16 to 26) as good, weak or missing. The app lists what could replace the weak and missing ones: a short bridge between the nearest good teeth, a long bridge over all good teeth, a removable partial denture, a complete denture. Each has its pillars and main cautions. **Draw on the photo** places one with three taps; up to six are kept, one is shown at a time, and the report shows them side by side.
+1. Add a front photo with the lips held back, then press **Scan the photo**.
+2. A small neural network on the device outlines the teeth. Simple rules then separate upper from lower teeth, guess the numbers, and mark gaps and broken teeth.
+3. Each possible treatment is drawn as its own picture: implants, small bridge, short bridge, long bridge, partial denture, complete denture.
+4. **Check the teeth found.** Tap a tooth to correct it. If the numbers of one side are wrong, move that side. The pictures are drawn again.
 
-The list comes from simple rules on the marks only. It does not read the photo, rank the options or choose. No root-surface rule (Ante's law) is used: a published critical summary of a systematic review (PubMed 17594371) found no scientific evidence that requires it. X-rays, gum probing, mobility, the bite and the patient's wishes decide. Implants are mentioned but not drawn separately.
+Old teeth are replaced by real pieces of the patient's own gum (nearest-patch filling, `fill.mjs`), new teeth stand in the gaps that were found, and teeth outside the treatment are not touched. A photo from above, from the side, too far away or unclear is refused rather than guessed.
+
+The list never ranks or chooses. No root-surface rule (Ante's law) is used: a published critical summary of a systematic review (PubMed 17594371) found no scientific evidence that requires it. X-rays, gum probing, mobility, the bite and the patient's wishes decide. How well the scan works is written in `tools/teeth-net/README.md`.
+
+Without a scan, teeth can still be marked by hand and a bridge or denture placed with three taps.
 
 ## When scaling holds back
 
